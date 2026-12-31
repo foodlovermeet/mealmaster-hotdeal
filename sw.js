@@ -1,6 +1,6 @@
 /* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·config.json 네트워크 우선) */
-/* v28: 하단 카테고리 모달을 상단 2줄 칩 13종과 동기화 (셸 캐시 갱신) */
-var CACHE_NAME = 'mealmaster-hotdeal-v28';
+/* v29: 와우·쿠폰 추가 할인 안내 문구 추가 (셸 캐시 갱신) */
+var CACHE_NAME = 'mealmaster-hotdeal-v29';
 var SHELL_ASSETS = [
   './',
   './index.html',
