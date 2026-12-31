@@ -281,6 +281,18 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertFalse(os.path.exists(self.deals_path))
 
+    def test_rocket_fresh_from_title_marker(self):
+        self.assertTrue(self.mod.is_rocket_fresh("", "[로켓프레시] 하림 닭볶음탕 밀키트"))
+        self.assertFalse(self.mod.is_rocket_fresh("", "프레시지 밀키트"))
+        self.assertTrue(self.mod.is_rocket_fresh("로켓프레시", ""))
+        self.assertFalse(self.mod.is_rocket_fresh("", "일반 냉동 만두"))
+        deal = self.mod.normalize_deal(
+            product("f1", "[로켓프레시] 하림 닭볶음탕 밀키트", 10000),
+            5000, source="search", keyword="밀키트",
+        )
+        self.assertTrue(deal["rocket_fresh"])
+        self.assertEqual(deal["category"], "식품")
+
     def test_default_keywords(self):
         self.assertEqual(
             list(self.mod.DEFAULT_KEYWORDS),

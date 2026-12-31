@@ -182,9 +182,14 @@ def classify_category(text):
     return "기타"
 
 
-def is_rocket_fresh(category_name):
+def is_rocket_fresh(category_name, title=""):
     text = (category_name or "").lower()
-    return ("로켓프레시" in text) or ("프레시" in text) or ("신선" in text)
+    if ("로켓프레시" in text) or ("프레시" in text) or ("신선" in text):
+        return True
+    # 키워드 검색 응답에는 categoryName 이 없는 경우가 있어 제목의
+    # '[로켓프레시]' 표기로 판별한다('프레시지' 같은 브랜드명은 제외).
+    lowered_title = (title or "").lower()
+    return "[로켓프레시]" in lowered_title
 
 
 def build_authorization(access_key, secret_key, method, path, query_string, signed_date):
@@ -305,7 +310,7 @@ def normalize_deal(item, min_price, source=SOURCE_GOLDBOX, keyword=""):
 
     category_name = str(item.get("categoryName") or "").strip()
     category = classify_category(category_name + " " + title)
-    rocket_fresh = is_rocket_fresh(category_name)
+    rocket_fresh = is_rocket_fresh(category_name, title)
     if rocket_fresh and category == "기타":
         category = "식품"
 
