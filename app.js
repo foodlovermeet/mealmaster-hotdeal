@@ -332,77 +332,87 @@
     }
   }
 
-  /* ---------- rendering: hero (오늘의 초특가) ---------- */
+  /* ---------- rendering: hero (오늘의 초특가 · 가격대 3줄) ---------- */
 
-  /* 히어로(오늘의 초특가)는 5만 원 이상 상품에서만 선정한다.
-     1순위: 5만 원 이상 + 할인율 있는 딜 중 최고 할인율(동률 시 가격 높은 순 → 앞 순서)
-     2순위: 5만 원 이상 골드박스 딜 → 없으면 첫 번째 5만 원 이상 딜
-     fallback: 5만 원 이상 딜이 하나도 없을 때만 전체 딜 대상으로 기존 방식 */
-  var HERO_MIN_PRICE = 50000;
+  /* 가격대별 3줄을 한 줄에 한 상품씩(중복 없음) 고른다.
+     한 구간 안에서는 ① 할인율 높은 순 → ② 골드박스 우선 → ③ 먼저 들어온 순.
+     딜이 없는 구간은 그 줄을 건너뛰고, 고른 구간이 2개가 안 되면 전체 남은 딜에서 1개 보충한다. */
+  var HERO_TIERS = [
+    { key: 'tier-100', label: '💎 10만원+', min: 100000, max: Infinity },
+    { key: 'tier-50', label: '🔥 5만원+', min: 50000, max: 100000 },
+    { key: 'tier-10', label: '⭐ 1만원+', min: 10000, max: 50000 }
+  ];
+  var HERO_FALLBACK_TIER = { key: 'tier-any', label: '🛍️ 오늘의 딜' };
 
-  function bestDiscounted(deals) {
-    if (!deals.length) return null;
-    var sorted = deals.slice().sort(function (a, b) {
-      return (b.discount - a.discount) || (b.price - a.price) || byOrder(a, b);
-    });
-    return sorted[0];
+  function heroSort(a, b) {
+    return (b.discount - a.discount) ||
+      ((b.badge === '골드박스' ? 1 : 0) - (a.badge === '골드박스' ? 1 : 0)) ||
+      byOrder(a, b);
   }
 
-  function pickHero() {
-    if (!state.deals.length) return null;
+  function pickHeroDeal(deals) {
+    if (!deals.length) return null;
+    return deals.slice().sort(heroSort)[0];
+  }
 
-    var premium = state.deals.filter(function (d) { return d.price >= HERO_MIN_PRICE; });
-    if (premium.length) {
-      var premiumDiscounted = premium.filter(function (d) { return d.original > d.price && d.discount > 0; });
-      var bestPremium = bestDiscounted(premiumDiscounted);
-      if (bestPremium) return bestPremium;
-
-      var goldbox = premium.filter(function (d) { return d.badge === '골드박스'; });
-      if (goldbox.length) return goldbox.slice().sort(byOrder)[0];
-      return premium.slice().sort(byOrder)[0];
+  function heroTierFor(deal) {
+    for (var i = 0; i < HERO_TIERS.length; i++) {
+      if (deal.price >= HERO_TIERS[i].min && deal.price < HERO_TIERS[i].max) return HERO_TIERS[i];
     }
+    return HERO_FALLBACK_TIER;
+  }
 
-    /* 5만 원 이상 딜이 하나도 없을 때만 기존 방식으로 대체 */
-    var discounted = state.deals.filter(function (d) { return d.original > d.price && d.discount > 0; });
-    var best = bestDiscounted(discounted);
-    if (best) return best;
-    return state.deals.slice().sort(byOrder)[0];
+  function pickHeroRows() {
+    var pickedIds = {};
+    var rows = [];
+    HERO_TIERS.forEach(function (tier) {
+      var candidates = state.deals.filter(function (d) {
+        return !pickedIds[d.id] && d.price >= tier.min && d.price < tier.max;
+      });
+      var pick = pickHeroDeal(candidates);
+      if (!pick) return;
+      pickedIds[pick.id] = true;
+      rows.push({ deal: pick, tier: tier });
+    });
+    if (rows.length < 2) {
+      var rest = state.deals.filter(function (d) { return !pickedIds[d.id]; });
+      var extra = pickHeroDeal(rest);
+      if (extra) rows.push({ deal: extra, tier: heroTierFor(extra) });
+    }
+    return rows;
+  }
+
+  function heroRowHtml(row) {
+    var deal = row.deal;
+    var discounted = deal.original > deal.price && deal.discount > 0;
+    return '<a class="hero-row ' + row.tier.key + '" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(row.tier.label) + ' · ' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' 쿠팡에서 보기">' +
+        '<span class="hero-row-info">' +
+          '<span class="hero-row-badges">' +
+            '<span class="hero-tier">' + esc(row.tier.label) + '</span>' +
+            '<span class="hero-brand-badge"><img class="hero-brand-avatar" src="assets/mealmaster-avatar.jpg" alt="" width="16" height="16" loading="eager" decoding="async"><span>식단선생 PICK</span></span>' +
+          '</span>' +
+          '<span class="hero-row-title">' + esc(deal.title) + '</span>' +
+          '<span class="hero-price-row">' +
+            '<span class="hero-price-box">' +
+              (discounted ? '<span class="hero-discount">' + deal.discount + '%</span>' : '') +
+              '<span class="hero-price">' + esc(formatPrice(deal.price)) + '</span>' +
+            '</span>' +
+            (discounted ? '<span class="hero-original">' + esc(formatPrice(deal.original)) + '</span>' : '') +
+          '</span>' +
+        '</span>' +
+        '<span class="hero-row-media">' + mediaHtml(deal, true) + '</span>' +
+      '</a>';
   }
 
   function renderHero() {
-    var top = pickHero();
-    if (!top) {
+    var rows = pickHeroRows();
+    if (!rows.length) {
       els.heroSection.hidden = true;
       els.heroSection.innerHTML = '';
       return;
     }
-    var discounted = top.original > top.price && top.discount > 0;
-    /* 원가·할인율이 실제로 있는 딜만 할인 표시, 없으면 '골드박스 특가' 라벨 */
-    var pickLabel = '골드박스 특가';
-
     els.heroSection.hidden = false;
-    els.heroSection.innerHTML =
-      '<a class="hero-card" href="' + esc(safeUrl(top.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="오늘의 초특가 · ' + esc(top.title) + ' · ' + esc(formatPrice(top.price)) + ' 쿠팡에서 보기">' +
-        '<span class="hero-watermark" aria-hidden="true"><img src="assets/mealmaster-avatar.jpg" alt="" loading="eager" decoding="async"></span>' +
-        '<div class="hero-info">' +
-          '<div class="hero-badges">' +
-            '<span class="hero-kicker">🔥 오늘의 초특가</span>' +
-            '<span class="hero-brand-badge"><img class="hero-brand-avatar" src="assets/mealmaster-avatar.jpg" alt="" width="24" height="24" loading="eager" decoding="async"><span>식단선생 PICK</span></span>' +
-          '</div>' +
-          '<p class="hero-title">' + esc(top.title) + '</p>' +
-          '<div class="hero-price-row">' +
-            '<span class="hero-price-box">' +
-              (discounted
-                ? '<span class="hero-discount">' + top.discount + '%</span>'
-                : '<span class="hero-pick">' + pickLabel + '</span>') +
-              '<span class="hero-price">' + esc(formatPrice(top.price)) + '</span>' +
-            '</span>' +
-            (discounted ? '<span class="hero-original">' + esc(formatPrice(top.original)) + '</span>' : '') +
-          '</div>' +
-          '<span class="hero-cta">보러가기 <span aria-hidden="true">→</span></span>' +
-        '</div>' +
-        '<div class="hero-media">' + mediaHtml(top, true) + '</div>' +
-      '</a>';
+    els.heroSection.innerHTML = '<div class="hero-board">' + rows.map(heroRowHtml).join('') + '</div>';
   }
 
   /* ---------- rendering: view switch (sections ↔ filtered grid) ---------- */

@@ -107,6 +107,7 @@
 - 설정: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `/ (root)` → Save**
 - 몇 분 뒤 https://foodlovermeet.github.io/mealmaster-hotdeal/ 에서 확인할 수 있습니다.
 - 페이지를 열면 `data/deals.json` 을 읽어 최신 핫딜을 그립니다. 상단 **알림받기** 버튼은 **텔레그램 채널** 버튼을 띄우고, 제목 옆 빨간 버튼은 유튜브 채널로 연결됩니다.
+- 히어로(**오늘의 초특가**)는 **💎 10만원+ · 🔥 5만원+ · ⭐ 1만원+** 가격대별 3줄로, 줄마다 중복 없는 상품 1개(① 할인율 높은 순 → ② 골드박스 우선 → ③ 먼저 들어온 순)를 보여 줍니다. 해당 가격대 딜이 없으면 그 줄은 건너뛰고, 고른 구간이 2개가 안 되면 전체 남은 딜에서 1개를 보충합니다.
 
 ## 뮤즈 `구매링크 모음집` 연결 (추후)
 
