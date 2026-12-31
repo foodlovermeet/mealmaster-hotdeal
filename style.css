@@ -953,7 +953,7 @@ a.modal-btn { text-decoration: none; }
     max-height: 80vh;
     padding-bottom: 22px;
   }
-  .deal-grid { gap: 14px; }
+  .deal-grid { gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .content { padding-left: 18px; padding-right: 18px; }
 }
 
