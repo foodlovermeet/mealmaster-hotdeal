@@ -109,22 +109,27 @@
     return re.test(title);
   }
 
+  /* v27: 칩 바 2줄 분리 — 각 칩의 row 로 1줄(filter)·2줄(category)을 나눈다.
+     1줄: 전체 · ❤️ 찜함(1개 이상일 때만) · 오늘의 특가 · 로켓배송 · 인기 핫딜 · 로켓프레시
+     2줄: 육류·닭 · 수산물 · 밀키트·간편식 · 라면·간식 · 생수·음료 · 주방가전 · 생활가전 · 생활잡화
+     두 줄은 각각 독립 가로 스크롤이고, 0개인 칩은 renderChips 에서 자동 숨김(전체·선택 중인 칩 제외).
+     한 줄에 보이는 칩이 하나도 없으면 그 줄 자체를 숨긴다. */
   var CATEGORIES = [
-    { id: 'all', label: '전체', match: function () { return true; } },
+    { id: 'all', row: 'filter', label: '전체', match: function () { return true; } },
     /* v26: 찜한 딜만 모아 보기 — 0개면 renderChips 에서 자동 숨김 */
-    { id: 'liked', label: LIKED_LABEL, match: function (d) { return Boolean(state.likes[d.id]); } },
-    { id: 'goldbox', label: '오늘의 특가', match: function (d) { return isGoldbox(d); } },
-    { id: 'rocket', label: '로켓배송', match: function (d) { return d.rocket === true; } },
-    { id: 'search', label: '인기 핫딜', match: function (d) { return d.source === 'search'; } },
-    { id: 'meat', label: '육류·닭', match: function (d) { return matchesFoodKeyword(d, MEAT_RE, true); } },
-    { id: 'seafood', label: '수산물', match: function (d) { return matchesFoodKeyword(d, SEAFOOD_RE, true); } },
-    { id: 'meal', label: '밀키트·간편식', match: function (d) { return matchesFoodKeyword(d, MEAL_RE, true); } },
-    { id: 'snack', label: '라면·간식', match: function (d) { return matchesFoodKeyword(d, SNACK_RE, false); } },
-    { id: 'drink', label: '생수·음료', match: function (d) { return matchesFoodKeyword(d, DRINK_RE, true); } },
-    { id: 'kitchen', label: '주방가전', match: function (d) { return d.category === '주방가전'; } },
-    { id: 'appliance', label: '생활가전', match: function (d) { return d.category === '생활가전'; } },
-    { id: 'fresh', label: '로켓프레시', match: function (d) { return d.fresh === true || d.category === '로켓프레시' || /\[로켓프레시\]/.test(d.title || ''); } },
-    { id: 'etc', label: '생활잡화', match: function (d) { return d.category === '기타'; } }
+    { id: 'liked', row: 'filter', label: LIKED_LABEL, match: function (d) { return Boolean(state.likes[d.id]); } },
+    { id: 'goldbox', row: 'filter', label: '오늘의 특가', match: function (d) { return isGoldbox(d); } },
+    { id: 'rocket', row: 'filter', label: '로켓배송', match: function (d) { return d.rocket === true; } },
+    { id: 'search', row: 'filter', label: '인기 핫딜', match: function (d) { return d.source === 'search'; } },
+    { id: 'fresh', row: 'filter', label: '로켓프레시', match: function (d) { return d.fresh === true || d.category === '로켓프레시' || /\[로켓프레시\]/.test(d.title || ''); } },
+    { id: 'meat', row: 'category', label: '육류·닭', match: function (d) { return matchesFoodKeyword(d, MEAT_RE, true); } },
+    { id: 'seafood', row: 'category', label: '수산물', match: function (d) { return matchesFoodKeyword(d, SEAFOOD_RE, true); } },
+    { id: 'meal', row: 'category', label: '밀키트·간편식', match: function (d) { return matchesFoodKeyword(d, MEAL_RE, true); } },
+    { id: 'snack', row: 'category', label: '라면·간식', match: function (d) { return matchesFoodKeyword(d, SNACK_RE, false); } },
+    { id: 'drink', row: 'category', label: '생수·음료', match: function (d) { return matchesFoodKeyword(d, DRINK_RE, true); } },
+    { id: 'kitchen', row: 'category', label: '주방가전', match: function (d) { return d.category === '주방가전'; } },
+    { id: 'appliance', row: 'category', label: '생활가전', match: function (d) { return d.category === '생활가전'; } },
+    { id: 'etc', row: 'category', label: '생활잡화', match: function (d) { return d.category === '기타'; } }
   ];
 
   var CATEGORY_EMOJI = {
@@ -198,6 +203,8 @@
     searchInput: document.getElementById('searchInput'),
     searchClear: document.getElementById('searchClear'),
     categoryChips: document.getElementById('categoryChips'),
+    filterChips: document.getElementById('filterChips'),
+    categoryRow: document.getElementById('categoryRow'),
     listToolbar: document.getElementById('listToolbar'),
     sortBar: document.getElementById('sortBar'),
     checkedAt: document.getElementById('checkedAt'),
@@ -602,21 +609,35 @@
 
   /* ---------- rendering: chips ---------- */
 
-  function renderChips() {
-    var q = state.query.trim();
-    els.categoryChips.innerHTML = CATEGORIES.filter(function (cat) {
-      if (cat.id === 'all' || cat.label === state.category) return true;
-      return state.deals.some(function (d) {
+  function chipHtml(cat, q) {
+    var count = state.deals.filter(function (d) {
+      return cat.match(d) && matchesQuery(d, q);
+    }).length;
+    var active = state.category === cat.label;
+    return '<button class="chip' + (active ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-cat="' + esc(cat.label) + '">' +
+      esc(cat.label) + '<span class="chip-count">' + count + '</span></button>';
+  }
+
+  /* v27: 한 줄(row='filter' | 'category')만 그린다. 보이는 칩이 0개면 그 줄 자체를 숨겨 빈 줄을 막는다. */
+  function renderChipRow(el, rowKey, q) {
+    if (!el) return;
+    var html = '';
+    CATEGORIES.forEach(function (cat) {
+      if (cat.row !== rowKey) return;
+      var show = cat.id === 'all' || cat.label === state.category || state.deals.some(function (d) {
         return cat.match(d) && matchesQuery(d, q);
       });
-    }).map(function (cat) {
-      var count = state.deals.filter(function (d) {
-        return cat.match(d) && matchesQuery(d, q);
-      }).length;
-      var active = state.category === cat.label;
-      return '<button class="chip' + (active ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-cat="' + esc(cat.label) + '">' +
-        esc(cat.label) + '<span class="chip-count">' + count + '</span></button>';
-    }).join('');
+      if (!show) return;
+      html += chipHtml(cat, q);
+    });
+    el.innerHTML = html;
+    el.hidden = !html;
+  }
+
+  function renderChips() {
+    var q = state.query.trim();
+    renderChipRow(els.filterChips, 'filter', q);
+    renderChipRow(els.categoryRow, 'category', q);
   }
 
   /* ---------- rendering: sections ---------- */
@@ -1304,7 +1325,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v26',
+      version: 'v27',
       computeUnitPrice: computeUnitPrice,
       formatClockKst: formatClockKst
     };
