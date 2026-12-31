@@ -69,17 +69,51 @@ def log(message):
     print(message, flush=True)
 
 
+# 쿠팡파트너스 골드박스 공식 응답 필드(2026 기준):
+#   productId, productName, productPrice, productImage, productUrl,
+#   categoryName, isRocket, isFreeShipping
+# 공식 스키마에는 정가/할인율 필드가 없다. 다만 API가 향후/변형 응답에서
+# 정가·할인율을 함께 줄 경우를 대비해 널리 쓰이는 별칭만 방어적으로 읽고,
+# 실제 원가가 없는 딜은 original_price = price, discount_rate = 0 으로 둔다
+# (할인율·원가를 지어내지 않는다).
+PRICE_FIELDS = ("productPrice", "salePrice", "finalPrice", "discountPrice", "price")
+ORIGINAL_PRICE_FIELDS = (
+    "originalPrice", "productPriceBeforeDiscount", "basePrice", "listPrice",
+    "regularPrice", "normalPrice", "marketPrice", "beforePrice",
+    "originPrice", "stdPrice",
+)
+DISCOUNT_FIELDS = ("discountRate", "discountPercent", "discountPercentage", "discount")
+
+
 def to_int(value, default=0):
-    """'18,900원' 같은 문자열도 정수로 방어적 변환."""
+    """'18,900원'·'30%' 같은 문자열도 정수로 방어적 변환."""
     try:
         if value is None:
             return default
-        cleaned = str(value).replace(",", "").replace("원", "").strip()
+        cleaned = str(value).replace(",", "").replace("원", "").replace("%", "").strip()
         if not cleaned:
             return default
         return int(float(cleaned))
     except (TypeError, ValueError):
         return default
+
+
+def first_positive_int(item, keys):
+    """여러 별칭 중 첫 번째 양수 정수값을 읽는다."""
+    for key in keys:
+        if key in item:
+            value = to_int(item.get(key))
+            if value > 0:
+                return value
+    return 0
+
+
+def calc_discount(original, price):
+    """실제 원가(original)와 판매가(price)에서만 할인율을 계산한다."""
+    if not original or original <= price:
+        return 0
+    pct = int(((original - price) * 100.0 / original) + 0.5)
+    return max(1, min(99, pct))
 
 
 def env_int(name, default, minimum=0):
@@ -197,28 +231,22 @@ def normalize_deal(item, min_price):
     if not title or not url.startswith("http"):
         return None
 
-    price = to_int(item.get("productPrice", item.get("price")))
+    price = first_positive_int(item, PRICE_FIELDS)
     if price < min_price:
         return None
 
-    original = to_int(
-        item.get("originalPrice")
-        or item.get("basePrice")
-        or item.get("productPriceBeforeDiscount")
-    )
-    discount = to_int(item.get("discountRate", item.get("discount")))
+    original = first_positive_int(item, ORIGINAL_PRICE_FIELDS)
+    discount = first_positive_int(item, DISCOUNT_FIELDS)
 
-    if original <= price:
-        if 0 < discount < 100:
-            original = int(round(price / (1 - discount / 100.0)))
+    if original > price:
+        if discount <= 0:
+            discount = calc_discount(original, price)
         else:
-            original = price
-    if discount <= 0 and original > price:
-        discount = int(round((original - price) / original * 100.0))
-    if discount < 0:
+            discount = max(1, min(100, discount))
+    else:
+        # 실제 원가가 없으면 할인 정보를 만들지 않는다 (현재 골드박스 응답은 이 경우)
+        original = price
         discount = 0
-    if discount > 100:
-        discount = 100
 
     image = str(item.get("productImage") or "").strip()
     if not image.startswith("http"):

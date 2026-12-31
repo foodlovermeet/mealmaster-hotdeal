@@ -69,6 +69,7 @@
     updatedAt: document.getElementById('updatedAt'),
     notifyBtn: document.getElementById('notifyBtn'),
     tabbar: document.querySelector('.tabbar'),
+    picksTab: document.getElementById('picksTab'),
     modalBackdrop: document.getElementById('modalBackdrop'),
     modalRoot: document.getElementById('modalRoot'),
     modalClose: document.getElementById('modalClose'),
@@ -158,12 +159,17 @@
 
     var original = Math.round(toNumber(raw.original_price != null ? raw.original_price : raw.originalPrice));
     var discount = Math.round(toNumber(raw.discount_rate != null ? raw.discount_rate : raw.discountRate));
-    if (!original || original < price) original = price;
-    if ((!discount || discount <= 0) && original > price) {
-      discount = Math.round(((original - price) / original) * 100);
+    /* 실제 원가(original > price)가 없는 딜은 할인율을 만들지 않는다 */
+    if (!original || original <= price) {
+      original = price;
+      discount = 0;
+    } else {
+      if (!discount || discount <= 0) {
+        discount = Math.round(((original - price) / original) * 100);
+      }
+      if (discount < 1) discount = 1;
+      if (discount > 100) discount = 100;
     }
-    if (discount < 0) discount = 0;
-    if (discount > 100) discount = 100;
 
     var categories = ['식품', '주방가전', '생활가전', '로켓프레시', '기타'];
     var category = categories.indexOf(raw.category) !== -1 ? raw.category : '기타';
@@ -225,7 +231,7 @@
     if (deal.badge === '마감임박') badges.push('<span class="badge badge-urgent">마감임박</span>');
     if (deal.isNew) badges.push('<span class="badge badge-new">NEW</span>');
 
-    var discounted = deal.original > deal.price;
+    var discounted = deal.original > deal.price && deal.discount > 0;
 
     return '<article class="deal-card">' +
       '<a class="deal-link" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' 쿠팡에서 보기">' +
@@ -237,10 +243,10 @@
         '<div class="deal-body">' +
           '<h3 class="deal-title">' + esc(deal.title) + '</h3>' +
           '<div class="deal-price-row">' +
-            (deal.discount > 0 ? '<span class="deal-discount">' + deal.discount + '%</span>' : '') +
+            (discounted ? '<span class="deal-discount">' + deal.discount + '%</span>' : '') +
             '<span class="deal-price">' + esc(formatPrice(deal.price)) + '</span>' +
+            (discounted ? '<span class="deal-original">' + esc(formatPrice(deal.original)) + '</span>' : '') +
           '</div>' +
-          (discounted ? '<div class="deal-original-row"><span class="deal-original">' + esc(formatPrice(deal.original)) + '</span></div>' : '') +
           '<span class="deal-cta">보러가기 <span aria-hidden="true">›</span></span>' +
         '</div>' +
       '</a>' +
@@ -318,7 +324,7 @@
 
   function pickHero() {
     if (!state.deals.length) return null;
-    var discounted = state.deals.filter(function (d) { return d.discount > 0; });
+    var discounted = state.deals.filter(function (d) { return d.original > d.price && d.discount > 0; });
     if (discounted.length) {
       discounted.sort(function (a, b) {
         return (b.discount - a.discount) || byOrder(a, b);
@@ -336,7 +342,8 @@
       return;
     }
     var discounted = top.original > top.price && top.discount > 0;
-    var pickLabel = /골드박스/.test(top.title) ? '골드박스 픽' : '오늘의 추천';
+    /* 원가·할인율이 실제로 있는 딜만 할인 표시, 없으면 '골드박스 특가' 라벨 */
+    var pickLabel = '골드박스 특가';
 
     els.heroSection.hidden = false;
     els.heroSection.innerHTML =
@@ -345,10 +352,12 @@
           '<span class="hero-kicker">🔥 오늘의 초특가</span>' +
           '<p class="hero-title">' + esc(top.title) + '</p>' +
           '<div class="hero-price-row">' +
-            (discounted
-              ? '<span class="hero-discount">' + top.discount + '% OFF</span>'
-              : '<span class="hero-pick">' + pickLabel + '</span>') +
-            '<span class="hero-price">' + esc(formatPrice(top.price)) + '</span>' +
+            '<span class="hero-price-box">' +
+              (discounted
+                ? '<span class="hero-discount">' + top.discount + '%</span>'
+                : '<span class="hero-pick">' + pickLabel + '</span>') +
+              '<span class="hero-price">' + esc(formatPrice(top.price)) + '</span>' +
+            '</span>' +
             (discounted ? '<span class="hero-original">' + esc(formatPrice(top.original)) + '</span>' : '') +
           '</div>' +
           '<span class="hero-cta">보러가기 <span aria-hidden="true">→</span></span>' +
@@ -584,8 +593,22 @@
         state.config.kakaoOpenChatUrl = validHttpUrl(data.kakaoOpenChatUrl);
         state.config.telegramChannelUrl = validHttpUrl(data.telegramChannelUrl);
         state.config.museUrl = validHttpUrl(data.museUrl);
+        syncPicksTab();
       })
       .catch(function () { /* config.json is optional */ });
+  }
+
+  /* 추천상품 탭: museUrl 이 있으면 실제 링크(a[href])로 바로 새 탭 이동, 없으면 '#' 유지 → 클릭 시 안내 모달 */
+  function syncPicksTab() {
+    if (!els.picksTab) return;
+    var muse = state.config.museUrl;
+    if (muse) {
+      els.picksTab.setAttribute('href', muse);
+      els.picksTab.setAttribute('target', '_blank');
+      els.picksTab.setAttribute('rel', 'noopener noreferrer');
+    } else {
+      els.picksTab.setAttribute('href', '#');
+    }
   }
 
   function loadDeals() {
@@ -693,6 +716,14 @@
         setActiveTab('notify');
         openModal(notifyModalHtml());
       } else if (name === 'picks') {
+        /* museUrl 이 있으면 앵커 기본 동작으로 새 탭에서 모음집을 바로 연다 (모달 없음) */
+        if (state.config.museUrl) {
+          tab.setAttribute('href', state.config.museUrl);
+          tab.setAttribute('target', '_blank');
+          tab.setAttribute('rel', 'noopener noreferrer');
+          return;
+        }
+        e.preventDefault();
         setActiveTab('picks');
         openModal(picksModalHtml());
       }

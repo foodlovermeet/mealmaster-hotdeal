@@ -8,6 +8,7 @@
   --coral-strong: #f0441c;
   --orange: #ff8a00;
   --red: #e5322d;
+  --price-red: #e02424;
   --blue: #2b6bff;
   --fresh: #0e9f5a;
   --ink: #1b1d21;
@@ -179,7 +180,7 @@ img { display: block; max-width: 100%; }
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  column-gap: 14px;
   padding: 16px 14px 16px 18px;
   border-radius: var(--radius-lg);
   color: #fff;
@@ -205,26 +206,33 @@ img { display: block; max-width: 100%; }
 .hero-card::before { width: 190px; height: 190px; right: -70px; top: -90px; }
 .hero-card::after { width: 130px; height: 130px; left: -50px; bottom: -80px; background: rgba(255, 255, 255, .10); }
 
-.hero-info { min-width: 0; }
+.hero-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
 
 .hero-kicker {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-bottom: 8px;
-  padding: 3px 9px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, .28);
   border-radius: 999px;
-  background: rgba(255, 255, 255, .24);
+  background: rgba(255, 255, 255, .22);
   font-size: 11.5px;
   font-weight: 800;
+  line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
 .hero-title {
-  margin: 0 0 8px;
-  font-size: 15px;
+  margin: 0;
+  font-size: 15.5px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.36;
   letter-spacing: -0.02em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -234,69 +242,98 @@ img { display: block; max-width: 100%; }
 
 .hero-price-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px 7px;
-  margin-bottom: 11px;
+  gap: 6px 9px;
+  margin-top: 1px;
+}
+
+.hero-price-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 5px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(140, 30, 0, .22);
 }
 
 .hero-discount {
-  font-size: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--price-red);
+  color: #fff;
+  font-size: 13px;
   font-weight: 900;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  text-shadow: 0 1px 6px rgba(150, 30, 0, .18);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .hero-pick {
   display: inline-block;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--coral-soft);
   color: var(--coral-strong);
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 800;
+  line-height: 1.25;
   letter-spacing: -0.01em;
-  line-height: 1.2;
-  box-shadow: 0 2px 8px rgba(160, 40, 0, .18);
+  white-space: nowrap;
 }
 
 .hero-price {
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 900;
   letter-spacing: -0.02em;
-  line-height: 1;
+  line-height: 1.1;
+  color: var(--price-red);
+  white-space: nowrap;
 }
 
 .hero-original {
-  font-size: 12px;
-  font-weight: 500;
-  opacity: .78;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+  opacity: .88;
   text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  white-space: nowrap;
 }
 
 .hero-cta {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 8px 14px;
+  height: 34px;
+  padding: 0 15px;
+  border: 1.5px solid rgba(255, 255, 255, .72);
   border-radius: 999px;
-  background: #fff;
-  color: var(--coral-strong);
+  background: rgba(255, 255, 255, .18);
+  color: #fff;
   font-size: 13px;
   font-weight: 800;
+  line-height: 1;
   letter-spacing: -0.01em;
-  box-shadow: 0 3px 10px rgba(160, 40, 0, .18);
+  transition: background .15s ease;
 }
+.hero-card:hover .hero-cta { background: rgba(255, 255, 255, .30); }
 
 .hero-media {
   position: relative;
-  width: 114px;
-  height: 114px;
+  align-self: center;
+  width: 108px;
+  height: 108px;
   flex: none;
   border-radius: 16px;
-  background: rgba(255, 255, 255, .92);
-  box-shadow: 0 6px 16px rgba(140, 30, 0, .16);
+  background: #fff;
+  box-shadow: 0 6px 16px rgba(140, 30, 0, .18);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -306,7 +343,7 @@ img { display: block; max-width: 100%; }
 .hero-media .media-ph { font-size: 44px; background: linear-gradient(160deg, #fff6ef, #ffe7da); }
 
 .hero-skeleton {
-  height: 178px;
+  height: 170px;
   border-radius: var(--radius-lg);
   background: #ffe9db;
 }
@@ -609,27 +646,35 @@ img { display: block; max-width: 100%; }
 .deal-price-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 1px 5px;
-  margin-bottom: 1px;
+  align-items: center;
+  gap: 3px 5px;
+  margin-bottom: 8px;
 }
 .deal-discount {
-  font-size: 12.5px;
-  font-weight: 900;
-  color: var(--coral-strong);
-  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--price-red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
 }
 .deal-price {
   font-size: 16.5px;
-  font-weight: 800;
+  font-weight: 900;
   letter-spacing: -0.02em;
-  color: var(--ink);
+  color: var(--price-red);
 }
-.deal-original-row { margin-bottom: 6px; }
 .deal-original {
   font-size: 11.5px;
-  color: var(--sub-light);
+  font-weight: 500;
+  color: #9b918b;
   text-decoration: line-through;
+  text-decoration-thickness: 1px;
 }
 
 .deal-cta {
@@ -775,6 +820,7 @@ img { display: block; max-width: 100%; }
   font-size: 11px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  text-decoration: none;
   transition: color .15s ease;
 }
 .tab span { line-height: 1; }
@@ -1016,10 +1062,15 @@ a.modal-btn { text-decoration: none; }
   .deal-row { gap: 12px; }
   .deal-row .deal-card { flex: 0 0 158px; width: 158px; }
   .deal-grid { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
-  .hero-card { padding: 20px 20px 20px 24px; }
-  .hero-media { width: 130px; height: 130px; }
-  .hero-title { font-size: 16.5px; }
+  .hero-card { column-gap: 20px; padding: 20px 20px 20px 24px; }
+  .hero-media { width: 136px; height: 136px; border-radius: 18px; }
+  .hero-kicker { font-size: 12px; }
+  .hero-title { font-size: 17px; }
+  .hero-price-box { gap: 8px; padding: 6px 13px 6px 6px; }
   .hero-price { font-size: 23px; }
+  .hero-discount { font-size: 14px; padding: 4px 9px; }
+  .hero-pick { font-size: 12px; padding: 4px 9px; }
+  .hero-original { font-size: 13.5px; }
   .modal-backdrop { align-items: center; padding: 20px; }
   .modal {
     border-radius: 22px;
@@ -1032,9 +1083,14 @@ a.modal-btn { text-decoration: none; }
 @media (max-width: 380px) {
   .content { padding-left: 12px; padding-right: 12px; }
   .brand-name { font-size: 17px; }
-  .hero-media { width: 96px; height: 96px; }
-  .hero-discount { font-size: 23px; }
-  .hero-price { font-size: 18px; }
+  .hero-card { column-gap: 10px; padding: 14px 12px 14px 14px; }
+  .hero-media { width: 92px; height: 92px; }
+  .hero-title { font-size: 14px; }
+  .hero-price-box { gap: 5px; padding: 4px 9px 4px 4px; }
+  .hero-discount { font-size: 11.5px; padding: 3px 6px; }
+  .hero-pick { font-size: 10px; padding: 3px 6px; }
+  .hero-price { font-size: 17px; }
+  .hero-original { font-size: 11.5px; }
   .deal-row { gap: 9px; }
   .deal-row .deal-card { flex-basis: 144px; width: 144px; }
   .deal-discount { font-size: 11.5px; }
