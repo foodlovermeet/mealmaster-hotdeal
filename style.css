@@ -1132,7 +1132,7 @@ img { display: block; max-width: 100%; }
   line-height: 1.5;
 }
 
-/* Alert channels (Kakao open chat / Telegram channel) */
+/* Alert channels (Telegram channel) */
 .channel-list {
   display: flex;
   flex-direction: column;
@@ -1157,11 +1157,6 @@ img { display: block; max-width: 100%; }
 .channel-btn .channel-icon { font-size: 18px; line-height: 1; }
 .channel-btn .channel-label { flex: 1; text-align: left; }
 .channel-btn .channel-arrow { font-size: 15px; font-weight: 700; }
-a.channel-btn.kakao {
-  background: #fee500;
-  color: #1b1a0f;
-  box-shadow: 0 4px 12px rgba(240, 210, 0, .30);
-}
 a.channel-btn.telegram {
   background: #2aabee;
   color: #fff;

@@ -94,7 +94,6 @@
     expanded: {},
     loaded: false,
     config: {
-      kakaoOpenChatUrl: '',
       telegramChannelUrl: '',
       museUrl: '',
       influencerUrl: '',
@@ -560,38 +559,32 @@
     lastFocused = null;
   }
 
-  function channelButtonHtml(kind, url) {
-    var isKakao = kind === 'kakao';
-    var icon = isKakao ? '💬' : '✈️';
-    var label = isKakao ? '카카오톡 오픈채팅' : '텔레그램 채널';
-    var action = isKakao ? '카카오톡 오픈채팅 열기' : '텔레그램 채널 열기';
+  function telegramChannelHtml(url) {
     if (url) {
-      return '<a class="channel-btn ' + kind + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
-        '<span class="channel-icon" aria-hidden="true">' + icon + '</span>' +
-        '<span class="channel-label">' + action + '</span>' +
+      return '<a class="channel-btn telegram" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span class="channel-icon" aria-hidden="true">✈️</span>' +
+        '<span class="channel-label">텔레그램 채널 열기</span>' +
         '<span class="channel-arrow" aria-hidden="true">→</span>' +
       '</a>';
     }
-    return '<button class="channel-btn ' + kind + ' is-soon" type="button" disabled aria-disabled="true">' +
-      '<span class="channel-icon" aria-hidden="true">' + icon + '</span>' +
-      '<span class="channel-label">' + label + '</span>' +
-      '<span class="soon-badge">채널 오픈 준비 중</span>' +
-    '</button>';
+    return '<div class="channel-btn telegram is-soon">' +
+      '<span class="channel-icon" aria-hidden="true">✈️</span>' +
+      '<span class="channel-label">텔레그램 자동 알림 준비 중</span>' +
+      '<span class="soon-badge">준비 중</span>' +
+    '</div>';
   }
 
   function notifyModalHtml() {
     var canInstall = Boolean(deferredInstallPrompt);
-    var kakao = state.config.kakaoOpenChatUrl;
     var telegram = state.config.telegramChannelUrl;
-    var note = (kakao || telegram)
-      ? '채널을 누르면 새 핫딜 알림을 바로 받아 볼 수 있어요. 아직 <b>채널 오픈 준비 중</b>인 곳은 오픈되는 대로 열려요.'
-      : '알림 채널(카카오톡 오픈채팅·텔레그램)은 <b>오픈 준비 중</b>이에요. 그동안은 홈 화면에 추가해 두시면 업데이트된 핫딜을 바로 확인할 수 있어요.';
+    var note = telegram
+      ? '텔레그램 채널을 누르면 새 핫딜 알림을 바로 받아 볼 수 있어요.'
+      : '텔레그램 자동 알림을 준비하고 있어요. 그동안은 홈 화면에 추가해 두시면 업데이트된 핫딜을 바로 확인할 수 있어요.';
     return '' +
       '<h2 class="modal-title" id="modalTitle">🔔 알림받기</h2>' +
       '<p class="modal-sub">새 핫딜이 올라오면 가장 빠르게 받아 볼 수 있어요.</p>' +
       '<div class="channel-list">' +
-        channelButtonHtml('kakao', kakao) +
-        channelButtonHtml('telegram', telegram) +
+        telegramChannelHtml(telegram) +
       '</div>' +
       '<div class="modal-section">' +
         '<h3>📲 홈 화면에 추가 (PWA)</h3>' +
@@ -656,7 +649,6 @@
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (data) {
         if (!data || typeof data !== 'object') return;
-        state.config.kakaoOpenChatUrl = validHttpUrl(data.kakaoOpenChatUrl);
         state.config.telegramChannelUrl = validHttpUrl(data.telegramChannelUrl);
         state.config.museUrl = validHttpUrl(data.museUrl);
         state.config.influencerUrl = validHttpUrl(data.influencerUrl);

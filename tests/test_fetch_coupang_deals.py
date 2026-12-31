@@ -5,7 +5,8 @@
 실행:  python3 -m unittest discover -s tests -v
 확인 항목: 5,000원 필터 · 중복 제거(골드박스 우선) · 로켓배송 우선 ·
           키워드별 round-robin · 최대 60개 · 부분 실패(429 등) 방어 ·
-          옛 워크플로 env(MIN_PRICE/MAX_DEALS) 무시 · 부분 실패 시 골드박스 보존
+          옛 워크플로 env(MIN_PRICE/MAX_DEALS) 무시 · 부분 실패 시 골드박스 보존 ·
+          텔레그램 자동 알림(환경변수 가드·신규 딜만·최대 5개·실패 방어·캡션)
 """
 
 import importlib.util
@@ -52,6 +53,9 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.tmpdir = tempfile.mkdtemp(prefix="hotdeal-test-")
         self.deals_path = os.path.join(self.tmpdir, "deals.json")
         self.mod.DEALS_PATH = self.deals_path
+        self.mod.SENT_TELEGRAM_PATH = os.path.join(self.tmpdir, "sent_telegram.json")
+        self.telegram_calls = []
+        self.telegram_handler = lambda token, method, payload: {"ok": True}
         self.sleeps = []
         self.mod.time.sleep = lambda seconds: self.sleeps.append(seconds)
         self.env = {
@@ -78,9 +82,14 @@ class FetchCoupangDealsTest(unittest.TestCase):
                 raise result
             return result if result is not None else search_payload([])
 
+        def fake_telegram(token, method, payload, timeout=None):
+            self.telegram_calls.append({"token": token, "method": method, "payload": payload})
+            return self.telegram_handler(token, method, payload)
+
         with mock.patch.dict(os.environ, env, clear=True), \
                 mock.patch.object(self.mod, "request_goldbox", side_effect=fake_goldbox), \
-                mock.patch.object(self.mod, "request_search", side_effect=fake_search):
+                mock.patch.object(self.mod, "request_search", side_effect=fake_search), \
+                mock.patch.object(self.mod, "telegram_api_call", side_effect=fake_telegram):
             code = self.mod.main()
         data = None
         if os.path.exists(self.deals_path):
@@ -300,6 +309,219 @@ class FetchCoupangDealsTest(unittest.TestCase):
         )
         self.assertEqual(self.mod.DEFAULT_MIN_PRICE, 5000)
         self.assertEqual(self.mod.DEFAULT_MAX_DEALS, 60)
+
+    # ---- 텔레그램 자동 알림 ----
+    def telegram_env(self, **extra):
+        env = {
+            "TELEGRAM_BOT_TOKEN": "123456:TEST-TOKEN",
+            "TELEGRAM_CHAT_ID": "-1001234567890",
+        }
+        env.update(extra)
+        return env
+
+    def write_previous_deals(self, ids):
+        with open(self.deals_path, "w", encoding="utf-8") as handle:
+            json.dump({"mode": "live", "deals": [{"id": i} for i in ids]}, handle)
+
+    def test_telegram_skipped_without_env(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        search = {"k1": search_payload([product("S1", "k1 상품", 7000)])}
+        code, data, _ = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "k1"})
+        self.assertEqual(code, 0)
+        self.assertEqual(self.telegram_calls, [])
+        self.assertFalse(os.path.exists(self.mod.SENT_TELEGRAM_PATH))
+        self.assertEqual(data["count"], 2)
+
+    def test_telegram_requires_both_env_values(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        code, _, _ = self.run_main(goldbox, {}, {"TELEGRAM_BOT_TOKEN": "123456:TEST-TOKEN"})
+        self.assertEqual(code, 0)
+        self.assertEqual(self.telegram_calls, [])
+        code, _, _ = self.run_main(goldbox, {}, {"TELEGRAM_CHAT_ID": "-1001234567890"})
+        self.assertEqual(code, 0)
+        self.assertEqual(self.telegram_calls, [])
+
+    def test_telegram_sends_only_new_deals_in_priority_order(self):
+        self.write_previous_deals(["OLD1", "G1"])
+        goldbox = goldbox_payload([
+            product("G1", "골드박스 기존", 9000),
+            product("G2", "골드박스 신규", 12000, rocket=True),
+        ])
+        search = {"k1": search_payload([
+            product("OLD1", "기존 검색", 7000),
+            product("N1", "신규 검색 일반", 8000),
+            product("N2", "신규 검색 로켓", 15000, rocket=True),
+        ])}
+        code, data, _ = self.run_main(goldbox, search, dict(
+            self.telegram_env(), DEAL_KEYWORDS="k1"))
+        self.assertEqual(code, 0)
+        self.assertEqual(data["count"], 5)
+        # 골드박스 우선 → 로켓 우선 → 높은 가격 순, 기존 딜(OLD1·G1)은 제외
+        captions = [c["payload"].get("caption", c["payload"].get("text", ""))
+                    for c in self.telegram_calls]
+        self.assertEqual(len(captions), 3)
+        self.assertIn("골드박스 신규", captions[0])
+        self.assertIn("신규 검색 로켓", captions[1])
+        self.assertIn("신규 검색 일반", captions[2])
+        for caption in captions:
+            self.assertNotIn("기존", caption)
+        first = self.telegram_calls[0]
+        self.assertEqual(first["token"], "123456:TEST-TOKEN")
+        self.assertEqual(first["method"], "sendPhoto")
+        self.assertEqual(first["payload"]["chat_id"], "-1001234567890")
+        self.assertEqual(first["payload"]["parse_mode"], "HTML")
+        self.assertEqual(
+            first["payload"]["reply_markup"]["inline_keyboard"][0][0]["text"],
+            "쿠팡에서 보기",
+        )
+        # 발송(확인) 기록이 저장되어 다음 실행에서 다시 보내지 않는다
+        sent = json.load(open(self.mod.SENT_TELEGRAM_PATH, encoding="utf-8"))["sent_ids"]
+        self.assertIn("G2", sent)
+        self.assertIn("OLD1", sent)
+
+    def test_telegram_no_new_deals_sends_nothing(self):
+        self.write_previous_deals(["G1"])
+        goldbox = goldbox_payload([product("G1", "골드박스 기존", 9000)])
+        code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual(self.telegram_calls, [])
+
+    def test_telegram_max_five_deals_per_run(self):
+        goldbox = goldbox_payload([
+            product("G1", "골드박스 1", 9000),
+            product("G2", "골드박스 2", 20000, rocket=True),
+        ])
+        search = {"k1": search_payload([
+            product("X1", "검색 1", 6000),
+            product("X2", "검색 2", 7000, rocket=True),
+            product("X3", "검색 3", 30000),
+            product("X4", "검색 4", 8000),
+            product("X5", "검색 5", 9000),
+            product("X6", "검색 6", 9500),
+        ])}
+        code, data, _ = self.run_main(goldbox, search, dict(
+            self.telegram_env(), DEAL_KEYWORDS="k1"))
+        self.assertEqual(code, 0)
+        self.assertEqual(data["count"], 8)
+        self.assertEqual(len(self.telegram_calls), 5)
+        titles = [c["payload"]["caption"] for c in self.telegram_calls]
+        # 골드박스 → 로켓 → 고가 순 상위 5개
+        for expected in ("골드박스 2", "골드박스 1", "검색 2", "검색 3", "검색 6"):
+            self.assertTrue(any(expected in t for t in titles), expected)
+        self.assertFalse(any("검색 1" in t for t in titles))
+
+    def test_telegram_send_failure_does_not_break_deals_json(self):
+        def boom(token, method, payload):
+            raise RuntimeError("Telegram API HTTP 500: server error")
+
+        self.telegram_handler = boom
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        code, data, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(data["deals"][0]["id"], "G1")
+        self.assertTrue(os.path.exists(self.deals_path))
+
+    def test_telegram_sendphoto_falls_back_to_sendmessage(self):
+        def handler(token, method, payload):
+            if method == "sendPhoto":
+                raise RuntimeError("Telegram API HTTP 400: wrong file identifier")
+            return {"ok": True}
+
+        self.telegram_handler = handler
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        methods = [c["method"] for c in self.telegram_calls]
+        self.assertEqual(methods, ["sendPhoto", "sendMessage"])
+        fallback = self.telegram_calls[-1]["payload"]
+        self.assertIn("text", fallback)
+        self.assertNotIn("photo", fallback)
+        self.assertIn("골드박스 상품", fallback["text"])
+
+    def test_telegram_message_without_image_uses_sendmessage(self):
+        goldbox = goldbox_payload([{
+            "productId": "NOIMG",
+            "productName": "이미지 없는 상품",
+            "productPrice": 9000,
+            "productUrl": "https://link.coupang.com/re/AFFSDP?pageKey=NOIMG",
+            "isRocket": False,
+        }])
+        code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual([c["method"] for c in self.telegram_calls], ["sendMessage"])
+
+    def test_telegram_sent_file_prevents_resend(self):
+        self.write_previous_deals([])
+        with open(self.mod.SENT_TELEGRAM_PATH, "w", encoding="utf-8") as handle:
+            json.dump({"sent_ids": ["G1"]}, handle)
+        goldbox = goldbox_payload([product("G1", "골드박스 기존", 9000)])
+        code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual(self.telegram_calls, [])
+
+    def test_telegram_caption_html_escape_and_disclosure(self):
+        deal = {
+            "id": "1",
+            "title": "펑크린 <배수구> 세정제 & 특가",
+            "price": 8660,
+            "url": "https://link.coupang.com/re/AFFSDP?pageKey=1&a=2",
+            "image": "https://img.example.com/1.jpg",
+            "badge": "골드박스",
+            "rocket": True,
+            "rocket_fresh": False,
+        }
+        caption = self.mod.build_telegram_caption(deal)
+        self.assertIn("8,660원", caption)
+        self.assertIn("&lt;배수구&gt;", caption)
+        self.assertNotIn("<배수구>", caption)
+        self.assertIn('href="https://link.coupang.com/re/AFFSDP?pageKey=1&amp;a=2"', caption)
+        self.assertIn("골드박스", caption)
+        self.assertIn("로켓배송", caption)
+        self.assertIn("쿠팡 파트너스", caption)
+        self.assertLessEqual(len(caption), self.mod.TELEGRAM_CAPTION_LIMIT)
+
+        long_deal = dict(deal, title="가" * 500)
+        long_caption = self.mod.build_telegram_caption(long_deal)
+        self.assertLessEqual(len(long_caption), self.mod.TELEGRAM_CAPTION_LIMIT)
+
+    def test_telegram_api_call_posts_json_and_checks_ok(self):
+        captured = {}
+
+        class FakeResponse:
+            def __init__(self, body):
+                self._body = body
+
+            def read(self):
+                return self._body.encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(request, timeout=None):
+            captured["url"] = request.full_url
+            captured["method"] = request.get_method()
+            captured["body"] = json.loads(request.data.decode("utf-8"))
+            return FakeResponse(json.dumps({"ok": True, "result": {"message_id": 1}}))
+
+        with mock.patch.object(self.mod.urllib.request, "urlopen", side_effect=fake_urlopen):
+            result = self.mod.telegram_api_call("123:TOK", "sendMessage", {"chat_id": "1", "text": "hi"})
+        self.assertTrue(result["ok"])
+        self.assertEqual(captured["url"], "https://api.telegram.org/bot123:TOK/sendMessage")
+        self.assertEqual(captured["method"], "POST")
+        self.assertEqual(captured["body"]["text"], "hi")
+
+        def fake_error(request, timeout=None):
+            return FakeResponse(json.dumps({"ok": False, "description": "Bad Request: chat not found"}))
+
+        with mock.patch.object(self.mod.urllib.request, "urlopen", side_effect=fake_error):
+            with self.assertRaises(RuntimeError) as ctx:
+                self.mod.telegram_api_call("123:TOK", "sendMessage", {"chat_id": "1", "text": "hi"})
+        self.assertIn("chat not found", str(ctx.exception))
+        self.assertNotIn("123:TOK", str(ctx.exception))
 
 
 if __name__ == "__main__":

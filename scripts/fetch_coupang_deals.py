@@ -15,6 +15,8 @@
   DEAL_MAX_DEALS   저장할 최대 상품 수 (기본 60)
   DEAL_KEYWORDS    키워드 검색어 (쉼표 구분, 기본 닭가슴살,밀키트,간식,라면,생수,에어프라이어,텀블러,가습기)
   SUB_ID           쿠팡파트너스 추적 subId (기본 mealmaster_hotdeal)
+  TELEGRAM_BOT_TOKEN  텔레그램 봇 토큰 (TELEGRAM_CHAT_ID 와 둘 다 있을 때만 자동 발송)
+  TELEGRAM_CHAT_ID    텔레그램 채널/채팅 ID (비어 있으면 발송하지 않음)
 
 참고: 초기 워크플로(.github/workflows/update-deals.yml)가 env 로 넘기던
       옛 MIN_PRICE=10000 / MAX_DEALS=30 값은 더 이상 사용하지 않는다.
@@ -24,6 +26,7 @@
 
 import hashlib
 import hmac
+import html
 import json
 import os
 import sys
@@ -40,6 +43,16 @@ KST = timezone(timedelta(hours=9))
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEALS_PATH = os.path.join(REPO_ROOT, "data", "deals.json")
+SENT_TELEGRAM_PATH = os.path.join(REPO_ROOT, "data", "sent_telegram.json")
+
+TELEGRAM_API_BASE = "https://api.telegram.org"
+TELEGRAM_MAX_PER_RUN = 5
+TELEGRAM_CAPTION_LIMIT = 1024
+TELEGRAM_TITLE_LIMIT = 160
+TELEGRAM_TIMEOUT = 15
+DISCLOSURE_LINE = (
+    "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+)
 
 DEFAULT_MIN_PRICE = 5000
 DEFAULT_MAX_DEALS = 60
@@ -425,6 +438,195 @@ def fill_round_robin(selected, queues, max_deals):
     return added
 
 
+def telegram_config():
+    """TELEGRAM_BOT_TOKEN·TELEGRAM_CHAT_ID 가 둘 다 있을 때만 (token, chat_id) 반환."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        return "", ""
+    return token, chat_id
+
+
+def load_sent_ids(path=None):
+    """data/sent_telegram.json 에 기록된 발송(확인) 완료 상품 ID 집합."""
+    path = path or SENT_TELEGRAM_PATH
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return set()
+    ids = data.get("sent_ids") if isinstance(data, dict) else data
+    if not isinstance(ids, list):
+        return set()
+    return set(str(value) for value in ids if str(value).strip())
+
+
+def save_sent_ids(ids, path=None):
+    path = path or SENT_TELEGRAM_PATH
+    write_json_atomic(path, {
+        "updated_at": datetime.now(KST).replace(microsecond=0).isoformat(),
+        "sent_ids": sorted(str(value) for value in ids if str(value).strip()),
+    })
+
+
+def telegram_priority(deal):
+    """발송 우선순위: 골드박스 → 로켓배송 → 높은 가격 → ID."""
+    return (
+        0 if str(deal.get("badge") or "") == "골드박스" else 1,
+        0 if deal.get("rocket") else 1,
+        -to_int(deal.get("price")),
+        str(deal.get("id") or ""),
+    )
+
+
+def pick_telegram_deals(candidates, limit=None):
+    """새로 등장한 딜 중 우선순위 상위 N개(기본 5개)만 고른다."""
+    limit = TELEGRAM_MAX_PER_RUN if limit is None else max(0, int(limit))
+    return sorted(candidates, key=telegram_priority)[:limit]
+
+
+def build_telegram_caption(deal):
+    """텔레그램 HTML 캡션: 제목·가격·쿠팡 링크·대가성 한 줄."""
+    title = str(deal.get("title") or "").strip()
+    url = str(deal.get("url") or "").strip()
+    price = to_int(deal.get("price"))
+    if len(title) > TELEGRAM_TITLE_LIMIT:
+        title = title[:TELEGRAM_TITLE_LIMIT - 1] + "…"
+
+    tags = []
+    badge = str(deal.get("badge") or "").strip()
+    if badge:
+        tags.append(badge)
+    if deal.get("rocket"):
+        tags.append("로켓배송")
+    if deal.get("rocket_fresh"):
+        tags.append("로켓프레시")
+    header = "🔥 식단선생 핫딜"
+    if tags:
+        header += " · " + " · ".join(tags)
+
+    lines = ["<b>%s</b>" % html.escape(header)]
+    if url.startswith("http"):
+        lines.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), html.escape(title)))
+    else:
+        lines.append(html.escape(title))
+    lines.append("💰 <b>%s</b>" % "{:,}원".format(price))
+    lines.append("<i>%s</i>" % html.escape(DISCLOSURE_LINE))
+
+    caption = "\n".join(lines)
+    if len(caption) > TELEGRAM_CAPTION_LIMIT:
+        caption = caption[:TELEGRAM_CAPTION_LIMIT - 1] + "…"
+    return caption
+
+
+def telegram_api_call(token, method, payload, timeout=TELEGRAM_TIMEOUT):
+    """텔레그램 Bot API 호출(JSON POST). 실패 시 토큰을 노출하지 않는 예외를 던진다."""
+    url = "%s/bot%s/%s" % (TELEGRAM_API_BASE, token, method)
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={"Content-Type": "application/json; charset=utf-8"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            text = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", "replace")[:300]
+        except Exception:  # noqa: BLE001
+            pass
+        raise RuntimeError("Telegram API HTTP %s: %s" % (exc.code, detail or exc.reason)) from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError("Telegram API request failed: %s" % (exc.reason,)) from exc
+
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Telegram API returned invalid JSON: %s" % text[:200]) from exc
+    if not isinstance(data, dict) or not data.get("ok"):
+        description = data.get("description") if isinstance(data, dict) else text[:200]
+        raise RuntimeError("Telegram API error: %s" % description)
+    return data
+
+
+def send_telegram_deal(token, chat_id, deal):
+    """딜 1건을 텔레그램으로 전송. 이미지가 있으면 sendPhoto, 실패/이미지 없음이면 sendMessage."""
+    caption = build_telegram_caption(deal)
+    url = str(deal.get("url") or "").strip()
+    image = str(deal.get("image") or "").strip()
+    reply_markup = None
+    if url.startswith("http"):
+        reply_markup = {"inline_keyboard": [[{"text": "쿠팡에서 보기", "url": url}]]}
+
+    if image.startswith("http"):
+        payload = {
+            "chat_id": chat_id,
+            "photo": image,
+            "caption": caption,
+            "parse_mode": "HTML",
+        }
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
+        try:
+            return telegram_api_call(token, "sendPhoto", payload)
+        except Exception as exc:  # noqa: BLE001
+            log("Telegram sendPhoto failed [%s]; falling back to sendMessage: %s"
+                % (deal.get("id"), exc))
+
+    payload = {
+        "chat_id": chat_id,
+        "text": caption,
+        "parse_mode": "HTML",
+    }
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    return telegram_api_call(token, "sendMessage", payload)
+
+
+def notify_telegram(deals, previous_ids=None, sent_path=None):
+    """이번 실행에서 새로 등장한 딜 중 최대 5개만 텔레그램으로 알린다.
+
+    - TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 가 둘 다 없으면 아무것도 하지 않는다.
+    - 직전 deals.json 에 있던 ID 와 data/sent_telegram.json 에 기록된 ID 는 건너뛴다.
+    - 어떤 실패가 나도 예외를 밖으로 던지지 않는다 (deals.json 갱신 보호).
+    """
+    token, chat_id = telegram_config()
+    if not token or not chat_id:
+        return 0
+
+    path = sent_path or SENT_TELEGRAM_PATH
+    try:
+        already = load_sent_ids(path) | set(str(x) for x in (previous_ids or ()))
+        new_deals = [d for d in deals if str(d.get("id") or "") not in already]
+        if not new_deals:
+            log("Telegram: no new deals to notify")
+            return 0
+
+        targets = pick_telegram_deals(new_deals)
+        sent = 0
+        for deal in targets:
+            try:
+                send_telegram_deal(token, chat_id, deal)
+                sent += 1
+            except Exception as exc:  # noqa: BLE001
+                log("Telegram send failed [%s]: %s" % (deal.get("id"), exc))
+        log("Telegram: %d new deals, sent %d" % (len(new_deals), sent))
+
+        # 이번 실행에서 본 딜은 모두 기록해 다음 실행에서 다시 보내지 않는다.
+        record = already | set(str(d.get("id") or "") for d in deals)
+        try:
+            save_sent_ids(record, path)
+        except OSError as exc:
+            log("Telegram: could not save sent state: %s" % exc)
+        return sent
+    except Exception as exc:  # noqa: BLE001
+        log("Telegram notification skipped after error: %s" % exc)
+        return 0
+
+
 def main():
     access_key = os.environ.get("COUPANG_ACCESS_KEY", "").strip()
     secret_key = os.environ.get("COUPANG_SECRET_KEY", "").strip()
@@ -478,11 +680,26 @@ def main():
         "count": len(selected),
         "deals": selected,
     }
+
+    # 직전 deals.json 에 있던 상품 ID (텔레그램 중복 발송 방지용) — 덮어쓰기 전에 읽는다.
+    previous = load_existing()
+    previous_ids = set()
+    if isinstance(previous, dict) and isinstance(previous.get("deals"), list):
+        for item in previous["deals"]:
+            if isinstance(item, dict) and str(item.get("id") or "").strip():
+                previous_ids.add(str(item.get("id")))
+
     write_json_atomic(DEALS_PATH, output)
     log("Updated data/deals.json with %d live deals "
         "(goldbox=%d, search=%d, source=%s, DEAL_MIN_PRICE=%d, DEAL_MAX_DEALS=%d)"
         % (len(selected), len(goldbox_deals[:max_deals]), search_added, source,
            min_price, max_deals))
+
+    # 텔레그램 자동 알림 (실패해도 deals.json 갱신 결과에는 영향 없음)
+    try:
+        notify_telegram(selected, previous_ids)
+    except Exception as exc:  # noqa: BLE001
+        log("Telegram notification skipped after error: %s" % exc)
     return 0
 
 

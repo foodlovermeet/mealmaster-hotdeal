@@ -19,7 +19,8 @@
 ├── sw.js                            # 서비스 워커 (오프라인 셸 + deals.json 최신 우선)
 ├── icons/                           # PWA 아이콘 (192·512·maskable·apple-touch)
 ├── data/deals.json                  # 핫딜 데이터 (mode: sample → live)
-├── data/config.json                 # 알림 채널·추천상품 링크 설정 (카카오 오픈채팅·텔레그램·뮤즈)
+├── data/config.json                 # 알림 채널·추천상품 링크 설정 (텔레그램·뮤즈)
+├── data/sent_telegram.json          # 텔레그램 알림 발송 기록 (TELEGRAM_* 설정 시 자동 생성)
 ├── scripts/fetch_coupang_deals.py   # 쿠팡파트너스 OpenAPI 수집 스크립트 (표준 라이브러리만)
 ├── tests/test_fetch_coupang_deals.py # fetch 스크립트 단위 테스트 (mock 응답)
 ├── .github/workflows/update-deals.yml  # 30분마다 자동 갱신 워크플로
@@ -44,6 +45,8 @@
 | `DEAL_MAX_DEALS` | `60` | 저장할 최대 상품 수 |
 | `DEAL_KEYWORDS` | 닭가슴살,밀키트,간식,라면,생수,에어프라이어,텀블러,가습기 | 키워드 검색어 (쉼표 구분) |
 | `SUB_ID` | `mealmaster_hotdeal` | 쿠팡파트너스 추적용 subId |
+| `TELEGRAM_BOT_TOKEN` | (없음) | 텔레그램 봇 토큰. `TELEGRAM_CHAT_ID` 와 둘 다 있을 때만 자동 발송 |
+| `TELEGRAM_CHAT_ID` | (없음) | 텔레그램 채널/채팅 ID (`-100...`). 비어 있으면 발송하지 않음 |
 
 워크플로 `.github/workflows/update-deals.yml` 의 옛 `MIN_PRICE`/`MAX_DEALS` env는 더 이상 사용하지 않습니다(스크립트가 무시하고 로그만 남김). 값을 바꾸려면 같은 `env:` 블록에 `DEAL_MIN_PRICE` · `DEAL_MAX_DEALS` · `DEAL_KEYWORDS` 를 추가하세요.
 
@@ -57,9 +60,34 @@
 }
 ```
 
-- 상단 **알림받기** 버튼과 하단 **알림** 탭 모달에 `카카오톡 오픈채팅` · `텔레그램 채널` · `홈 화면에 추가(PWA)` 안내가 나옵니다.
-- `kakaoOpenChatUrl` / `telegramChannelUrl` 에 `https://...` 주소를 넣으면 해당 버튼이 바로 열리고, 비어 있으면 **`채널 오픈 준비 중`** 비활성 배지로 표시됩니다.
+- 상단 **알림받기** 버튼 모달에는 **`텔레그램 채널`** 과 **`홈 화면에 추가(PWA)`** 두 가지만 나옵니다. (카카오톡 오픈채팅 항목은 제거되어 앱에서 읽지 않으며, `kakaoOpenChatUrl` 은 빈 값으로만 남겨 둡니다.)
+- `telegramChannelUrl` 에 `https://t.me/...` 주소를 넣으면 **`텔레그램 채널 열기`** 버튼이 바로 열리고, 비어 있으면 **`텔레그램 자동 알림 준비 중`** 안내가 표시됩니다.
 - `museUrl` 에 뮤즈 `구매링크 모음집` 주소를 넣으면 하단 **추천상품** 탭을 누를 때 모달 없이 **새 탭에서 모음집이 바로** 열립니다. (`museUrl` 이 비어 있을 때만 안내 모달)
+
+## 텔레그램 자동 알림 설정 (선택 · env 2줄)
+
+`scripts/fetch_coupang_deals.py` 는 `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID` 가 **둘 다 있을 때만** 새 핫딜을 텔레그램으로 자동 발송합니다. 비어 있으면 아무것도 하지 않고 기존처럼 정상 종료합니다.
+
+1. 텔레그램에서 **@BotFather** → `/newbot` 으로 봇을 만들고 **토큰**을 받습니다.
+2. 알림받을 **채널**을 만들고 봇을 **관리자**로 추가한 뒤 **채팅 ID**(`-100...`)를 확인합니다.
+3. GitHub 저장소 → **Settings → Secrets and variables → Actions → New repository secret**
+   - `TELEGRAM_BOT_TOKEN` : 봇 토큰
+   - `TELEGRAM_CHAT_ID` : 채널/채팅 ID
+4. `.github/workflows/update-deals.yml` 의 `Fetch Coupang goldbox deals` 스텝 `env:` 블록에 다음 2줄을 추가합니다.
+
+   ```yaml
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+   ```
+
+동작 규칙:
+
+- **새로 등장한 딜만**: 직전 `data/deals.json` 에 없던 ID 이면서 `data/sent_telegram.json` 에 기록되지 않은 딜만 후보로 삼습니다.
+- **한 번에 최대 5개**: 후보 중 **골드박스 → 로켓배송 → 높은 가격** 순으로 최대 5개만 발송합니다(도배 방지).
+- **메시지 형식**: HTML 캡션에 제목·가격·쿠팡 링크, 하단에 `쿠팡 파트너스` 대가성 한 줄 + `쿠팡에서 보기` 버튼(inline keyboard). 이미지가 있으면 `sendPhoto`, 실패하거나 이미지가 없으면 `sendMessage` 로 대체합니다.
+- **실패해도 안전**: 텔레그램 오류는 로그만 남기고 무시하므로 `data/deals.json` 갱신은 절대 실패하지 않습니다.
+- 참고: 워크플로 커밋 단계는 `data/deals.json` 만 커밋하므로 `data/sent_telegram.json` 은 CI 실행 사이에 유지되지 않습니다. 그래서 CI 중복 방지는 직전 `deals.json` 의 ID 비교가 기준이며, `sent_telegram.json` 은 로컬 실행에서 추가로 중복을 막습니다.
+- 채널 공개 링크(`https://t.me/...`)가 생기면 `data/config.json` 의 `telegramChannelUrl` 에 넣어주세요.
 
 ## GitHub Secrets 등록 방법 (쿠팡파트너스 API 키)
 
@@ -75,7 +103,7 @@
 
 - 설정: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `/ (root)` → Save**
 - 몇 분 뒤 https://foodlovermeet.github.io/mealmaster-hotdeal/ 에서 확인할 수 있습니다.
-- 페이지를 열면 `data/deals.json` 을 읽어 최신 핫딜을 그립니다. 상단 **알림받기** 버튼은 홈 화면에 추가(PWA) 안내와 추후 알림 채널 오픈 예정 안내를 띄웁니다.
+- 페이지를 열면 `data/deals.json` 을 읽어 최신 핫딜을 그립니다. 상단 **알림받기** 버튼은 **텔레그램 채널**·홈 화면에 추가(PWA) 안내를 띄웁니다.
 
 ## 뮤즈 `구매링크 모음집` 연결 (추후)
 
