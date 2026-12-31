@@ -1245,6 +1245,27 @@ a.modal-btn { text-decoration: none; }
 }
 .cat-item[aria-current="true"] { box-shadow: inset 0 0 0 1px #ffc3ad; }
 
+/* v28: 카테고리 모달(v28) — 상단 2줄 칩과 같은 13~14개 항목이 390×844 한 화면에 다 들어오도록 컴팩트 */
+.modal.is-cat-modal { max-height: 88vh; }
+.modal.is-cat-modal .modal-sub { margin-bottom: 10px; }
+.modal.is-cat-modal .cat-group + .cat-group {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.modal.is-cat-modal .cat-group-title {
+  margin: 0 0 2px;
+  font-size: 11.5px;
+}
+.modal.is-cat-modal .cat-list { gap: 2px; }
+.modal.is-cat-modal .cat-item {
+  padding: 9px 12px;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+@media (min-width: 760px) {
+  .modal.is-cat-modal { max-height: 84vh; }
+}
+
 /* Picks preview */
 .picks-preview {
   display: flex;

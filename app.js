@@ -935,6 +935,8 @@
   function openModal(html) {
     if (!modalOpen) lastFocused = document.activeElement;
     els.modalBody.innerHTML = html;
+    /* v28: 카테고리 모달은 항목이 13~14개라 한 화면에 다 보이도록 별도 클래스를 붙인다 */
+    els.modalRoot.classList.toggle('is-cat-modal', html.indexOf('cat-group') !== -1);
     els.modalBackdrop.hidden = false;
     document.body.classList.add('modal-open');
     modalOpen = true;
@@ -945,6 +947,7 @@
     if (!modalOpen) return;
     els.modalBackdrop.hidden = true;
     els.modalBody.innerHTML = '';
+    els.modalRoot.classList.remove('is-cat-modal');
     document.body.classList.remove('modal-open');
     modalOpen = false;
     setActiveTab('home');
