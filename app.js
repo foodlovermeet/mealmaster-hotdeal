@@ -257,6 +257,11 @@
     return cat ? cat.match(deal) : false;
   }
 
+  /* 필터 결과 제목: 칩 이름 뒤에 '핫딜'을 붙이되, 이미 '핫딜'로 끝나는 이름(인기 핫딜)은 그대로 쓴다 */
+  function categoryHeading(label) {
+    return /핫딜$/.test(label) ? label : label + ' 핫딜';
+  }
+
   function matchesQuery(deal, query) {
     var tokens = String(query || '').toLowerCase().replace(/#/g, ' ').split(/\s+/).filter(Boolean);
     if (!tokens.length) return true;
@@ -505,7 +510,7 @@
         els.emptyTitle.textContent = '‘' + q + '’에 맞는 핫딜이 없어요';
         els.emptyDesc.textContent = '상품명이나 번호를 다시 확인해 보세요.';
       } else {
-        els.emptyTitle.textContent = state.category + ' 핫딜이 없어요';
+        els.emptyTitle.textContent = categoryHeading(state.category) + '이 없어요';
         els.emptyDesc.textContent = '다른 카테고리를 골라 보세요.';
       }
       return;
@@ -515,7 +520,7 @@
     els.searchResults.hidden = false;
     els.resultsTitle.textContent = q
       ? (state.category === '전체' ? '‘' + q + '’ 검색 결과' : state.category + ' · ‘' + q + '’ 검색 결과')
-      : state.category + ' 핫딜';
+      : categoryHeading(state.category);
     els.resultsCount.textContent = results.length + '개';
     els.resultsGrid.innerHTML = results.map(cardHtml).join('');
   }
