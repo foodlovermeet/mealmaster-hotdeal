@@ -75,6 +75,7 @@
     retryBtn: document.getElementById('retryBtn'),
     updatedAt: document.getElementById('updatedAt'),
     notifyBtn: document.getElementById('notifyBtn'),
+    backBtn: document.getElementById('backBtn'),
     tabbar: document.querySelector('.tabbar'),
     picksTab: document.getElementById('picksTab'),
     influencerTab: document.getElementById('influencerTab'),
@@ -755,6 +756,19 @@
   els.notifyBtn.addEventListener('click', function () {
     openModal(notifyModalHtml());
   });
+
+  /* 상단 뒤로가기(웹뷰 물리키 대응): 이전 히스토리가 있으면 history.back(), 없으면 추천상품 모음집(museUrl)로 이동 */
+  if (els.backBtn) {
+    els.backBtn.addEventListener('click', function () {
+      if (window.history.length > 1 && document.referrer) {
+        window.history.back();
+      } else if (state.config.museUrl) {
+        window.location.href = state.config.museUrl;
+      } else {
+        window.history.back();
+      }
+    });
+  }
 
   els.modalClose.addEventListener('click', closeModal);
 

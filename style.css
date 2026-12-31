@@ -94,11 +94,45 @@ img { display: block; max-width: 100%; }
   border-bottom: 1px solid var(--line);
 }
 
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.back-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 0 2px;
+  border: 1px solid #ffd3c2;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--coral-strong);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  transition: background .15s ease, transform .1s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.back-btn:hover { background: #ffe6db; }
+.back-btn:active { transform: scale(.95); }
+.back-btn:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 .brand-avatar {
@@ -121,10 +155,13 @@ img { display: block; max-width: 100%; }
   letter-spacing: -0.03em;
   color: var(--ink);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .notify-btn {
   position: relative;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1238,8 +1275,15 @@ a.modal-btn { text-decoration: none; }
 /* ---------- Small phones ---------- */
 @media (max-width: 380px) {
   .content { padding-left: 12px; padding-right: 12px; }
+  .topbar { gap: 6px; padding: 10px 12px 9px; }
+  .topbar-left { gap: 4px; }
+  .back-btn { width: 36px; height: 36px; font-size: 23px; }
+  .brand { gap: 5px; }
   .brand-name { font-size: 17px; }
   .brand-avatar { width: 30px; height: 30px; }
+  .brand-flame { font-size: 19px; }
+  .notify-btn { gap: 4px; padding: 7px 10px; font-size: 12px; }
+  .notify-btn .ico-bell { width: 15px; height: 15px; }
   .hero-brand-badge { font-size: 10px; gap: 4px; padding: 2px 7px 2px 2px; }
   .hero-brand-avatar { width: 22px; height: 22px; }
   .hero-watermark { width: 140px; height: 140px; }
