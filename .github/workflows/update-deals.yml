@@ -33,7 +33,7 @@ jobs:
 
       - name: Commit and push updated deals.json
         run: |
-          if git diff --quiet -- data/deals.json; then
+          if git diff --quiet -- data/deals.json data/price_history.json; then
             echo "No changes in data/deals.json"
             exit 0
           fi
