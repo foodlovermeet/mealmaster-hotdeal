@@ -1,5 +1,5 @@
-/* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json 네트워크 우선) */
-var CACHE_NAME = 'mealmaster-hotdeal-v2';
+/* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·config.json 네트워크 우선) */
+var CACHE_NAME = 'mealmaster-hotdeal-v3';
 var SHELL_ASSETS = [
   './',
   './index.html',
@@ -38,8 +38,8 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(request.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
 
-  /* 핫딜 데이터는 항상 최신 우선, 실패 시 캐시로 대체 */
-  if (url.pathname.indexOf('/data/deals.json') !== -1) {
+  /* 핫딜 데이터·설정(카톡/뮤즈 링크)은 항상 최신 우선, 실패 시 캐시로 대체 */
+  if (url.pathname.indexOf('/data/deals.json') !== -1 || url.pathname.indexOf('/data/config.json') !== -1) {
     event.respondWith(
       fetch(request, { cache: 'no-store' })
         .then(function (response) {
