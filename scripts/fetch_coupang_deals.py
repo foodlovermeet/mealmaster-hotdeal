@@ -70,6 +70,18 @@ TELEGRAM_TIMEOUT = 15
 DISCLOSURE_LINE = (
     "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
 )
+# 단건 캡션 맨 아래 두 줄 (확인 시각 + 짧은 제휴 안내)
+TELEGRAM_CAPTION_DISCLOSURE = "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
+# 야간 무음 전송: KST 22:00 ~ 07:59 는 disable_notification=true, 08:00 ~ 21:59 는 소리 켜기
+TELEGRAM_QUIET_START_HOUR = 22
+TELEGRAM_QUIET_END_HOUR = 8
+# 아침 8시 '오늘의 특가 TOP 5' 묶음 리포트: KST 08:00 ~ 10:59 사이 하루 1회
+TELEGRAM_DIGEST_START_HOUR = 8
+TELEGRAM_DIGEST_END_HOUR = 11
+TELEGRAM_DIGEST_TOP_N = 5
+TELEGRAM_DIGEST_TITLE = "☀️ [식단선생] 오늘의 특가 TOP 5"
+TELEGRAM_DIGEST_FOOTER = "🕒 %s KST 기준 · 이 글의 링크로 구매하면 일정 수수료를 받을 수 있어요."
+MORNING_DIGEST_META_KEY = "morningDigestDate"
 
 DEFAULT_MIN_PRICE = 5000
 DEFAULT_MAX_DEALS = 60
@@ -412,6 +424,15 @@ def _utc_now(now=None):
     return now.astimezone(timezone.utc)
 
 
+def kst_now(now=None):
+    """KST 기준 현재 시각. 테스트에서는 이 함수를 patch 해 시각을 고정한다."""
+    if now is None:
+        return datetime.now(KST)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=KST)
+    return now.astimezone(KST)
+
+
 def _parse_point_date(value):
     """'YYYY-MM-DD' → date. 실패 시 None."""
     try:
@@ -471,10 +492,25 @@ def load_price_history(path=None, today=None):
     return sanitize_price_history(products, today=today)
 
 
-def save_price_history(products, path=None, now=None):
+def load_price_history_meta(path=None):
+    """data/price_history.json 의 _meta(예: morningDigestDate) 딕셔너리."""
+    path = path or PRICE_HISTORY_PATH
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    meta = data.get("_meta") if isinstance(data, dict) else None
+    return dict(meta) if isinstance(meta, dict) else {}
+
+
+def save_price_history(products, path=None, now=None, meta=None):
     """가격 히스토리 저장(원자적 쓰기 · 상품당 한 줄로 압축해 초경량 유지)."""
     path = os.fspath(path or PRICE_HISTORY_PATH)
     now = _utc_now(now)
+    if meta is None:
+        # 기존 파일의 _meta(아침 묶음 발송 날짜 등)는 지우지 않고 유지한다
+        meta = load_price_history_meta(path)
     directory = os.path.dirname(path)
     if directory:
         os.makedirs(directory, exist_ok=True)
@@ -484,6 +520,7 @@ def save_price_history(products, path=None, now=None):
         '  "updated_at": %s,' % json.dumps(now.replace(microsecond=0).isoformat()),
         '  "window_days": %d,' % PRICE_HISTORY_DAYS,
         '  "count": %d,' % len(products),
+        '  "_meta": %s,' % json.dumps(meta or {}, ensure_ascii=False, separators=(",", ":")),
         '  "products": {',
     ]
     items = list(products.items())
@@ -781,8 +818,20 @@ def pick_telegram_deals(candidates, limit=None):
     return sorted(candidates, key=telegram_priority)[:limit]
 
 
-def build_telegram_caption(deal):
-    """텔레그램 HTML 캡션: 제목·가격·쿠팡 링크·대가성 한 줄."""
+def is_quiet_hours_kst(now=None):
+    """KST 22:00 ~ 07:59 이면 True — 텔레그램 무음 전송(disable_notification)."""
+    hour = kst_now(now).hour
+    return hour >= TELEGRAM_QUIET_START_HOUR or hour < TELEGRAM_QUIET_END_HOUR
+
+
+def is_morning_digest_window(now=None):
+    """KST 08:00 ~ 10:59 이면 True — 아침 '오늘의 특가 TOP 5' 묶음 발송 시간대."""
+    hour = kst_now(now).hour
+    return TELEGRAM_DIGEST_START_HOUR <= hour < TELEGRAM_DIGEST_END_HOUR
+
+
+def build_telegram_caption(deal, now=None):
+    """텔레그램 HTML 캡션: 제목·가격·쿠팡 링크 + 맨 아래 확인 시각·제휴 안내 2줄."""
     title = str(deal.get("title") or "").strip()
     url = str(deal.get("url") or "").strip()
     price = to_int(deal.get("price"))
@@ -821,12 +870,108 @@ def build_telegram_caption(deal):
     if prev_price > price:
         price_line += " <s>%s</s>" % "{:,}원".format(prev_price)
     lines.append(price_line)
-    lines.append("<i>%s</i>" % html.escape(DISCLOSURE_LINE))
+    body = "\n".join(lines)
 
-    caption = "\n".join(lines)
+    # 캡션 맨 아래: 확인 시각 + 짧은 제휴 안내 (잘려도 이 두 줄은 남긴다)
+    stamp = kst_now(now).strftime("%H:%M")
+    footer = "🕒 %s KST 확인\n%s" % (stamp, TELEGRAM_CAPTION_DISCLOSURE)
+    caption = body + "\n" + footer
     if len(caption) > TELEGRAM_CAPTION_LIMIT:
-        caption = caption[:TELEGRAM_CAPTION_LIMIT - 1] + "…"
+        keep = TELEGRAM_CAPTION_LIMIT - len(footer) - 2
+        if keep > 0:
+            body = body[:keep - 1] + "…"
+        caption = body + "\n" + footer
     return caption
+
+
+def digest_rank(deal):
+    """아침 묶음 정렬: ① 30일 최저가 ② 할인율(하락률) 높은 순 ③ 높은 가격 ④ ID."""
+    drop_pct = max(to_int(deal.get("priceDropPct")), to_int(deal.get("discount_rate")))
+    return (
+        0 if deal.get("isLowest30d") else 1,
+        -drop_pct,
+        -to_int(deal.get("price")),
+        str(deal.get("id") or ""),
+    )
+
+
+def pick_digest_deals(deals, limit=TELEGRAM_DIGEST_TOP_N):
+    """아침 묶음 상위 N개: 골드박스 딜 우선(없으면 전체) → digest_rank 순."""
+    items = [d for d in (deals or []) if isinstance(d, dict) and str(d.get("url") or "").startswith("http")]
+    goldbox = [
+        d for d in items
+        if d.get("source") == SOURCE_GOLDBOX or str(d.get("badge") or "") == "골드박스"
+    ]
+    pool = goldbox or items
+    return sorted(pool, key=digest_rank)[:max(0, int(limit))]
+
+
+def build_morning_digest(deals, now=None):
+    """아침 8시 묶음 리포트 HTML 텍스트(오늘의 특가 TOP 5). 대상이 없으면 빈 문자열."""
+    top = pick_digest_deals(deals)
+    if not top:
+        return ""
+    stamp = kst_now(now).strftime("%H:%M")
+    lines = [TELEGRAM_DIGEST_TITLE, ""]
+    for index, deal in enumerate(top, 1):
+        title = str(deal.get("title") or "").strip()
+        if len(title) > TELEGRAM_TITLE_LIMIT:
+            title = title[:TELEGRAM_TITLE_LIMIT - 1] + "…"
+        url = str(deal.get("url") or "").strip()
+        price = "{:,}원".format(to_int(deal.get("price")))
+        link = '<a href="%s">링크</a>' % html.escape(url, quote=True)
+        lines.append("%d. %s — <b>%s</b> (%s)" % (index, html.escape(title), price, link))
+    lines.append("")
+    lines.append(TELEGRAM_DIGEST_FOOTER % stamp)
+    return "\n".join(lines)
+
+
+def notify_morning_digest(deals, now=None, history_path=None):
+    """아침 8~11시(KST) '오늘의 특가 TOP 5' 1건을 하루 1번만 발송하고 날짜를 기록.
+
+    - data/price_history.json 의 `_meta.morningDigestDate` 에 오늘 KST 날짜를 남긴다.
+    - 발송 성공 시에만 날짜를 기록하므로 실패하면 다음 실행(30분 뒤)에서 다시 시도한다.
+    반환: 발송했으면 1, 아니면 0. (예외는 밖으로 던지지 않는다)
+    """
+    token, chat_id = telegram_config()
+    if not token or not chat_id:
+        return 0
+    now = kst_now(now)
+    if not is_morning_digest_window(now):
+        return 0
+
+    path = os.fspath(history_path or PRICE_HISTORY_PATH)
+    today_key = now.strftime("%Y-%m-%d")
+    meta = load_price_history_meta(path)
+    if str(meta.get(MORNING_DIGEST_META_KEY) or "") == today_key:
+        log("Morning digest already sent for %s" % today_key)
+        return 0
+
+    text = build_morning_digest(deals, now=now)
+    if not text:
+        return 0
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
+        "disable_notification": is_quiet_hours_kst(now),
+    }
+    try:
+        telegram_api_call(token, "sendMessage", payload)
+    except Exception as exc:  # noqa: BLE001
+        log("Morning digest send failed: %s" % exc)
+        return 0
+
+    meta = dict(meta)
+    meta[MORNING_DIGEST_META_KEY] = today_key
+    try:
+        products = load_price_history(path, today=_utc_now(now).date())
+        save_price_history(products, path=path, now=now, meta=meta)
+    except OSError as exc:
+        log("Morning digest sent but could not record date: %s" % exc)
+    log("Morning digest sent (%s, TOP %d)" % (today_key, len(pick_digest_deals(deals))))
+    return 1
 
 
 def telegram_api_call(token, method, payload, timeout=TELEGRAM_TIMEOUT):
@@ -862,11 +1007,15 @@ def telegram_api_call(token, method, payload, timeout=TELEGRAM_TIMEOUT):
     return data
 
 
-def send_telegram_deal(token, chat_id, deal):
-    """딜 1건을 텔레그램으로 전송. 이미지가 있으면 sendPhoto, 실패/이미지 없음이면 sendMessage."""
-    caption = build_telegram_caption(deal)
+def send_telegram_deal(token, chat_id, deal, now=None):
+    """딜 1건을 텔레그램으로 전송. 이미지가 있으면 sendPhoto, 실패/이미지 없음이면 sendMessage.
+
+    KST 22:00~07:59 이면 payload 에 disable_notification=true (야간 무음), 낮에는 false.
+    """
+    caption = build_telegram_caption(deal, now=now)
     url = str(deal.get("url") or "").strip()
     image = str(deal.get("image") or "").strip()
+    silent = is_quiet_hours_kst(now)
     reply_markup = None
     if url.startswith("http"):
         reply_markup = {"inline_keyboard": [[{"text": "쿠팡에서 보기", "url": url}]]}
@@ -877,6 +1026,7 @@ def send_telegram_deal(token, chat_id, deal):
             "photo": image,
             "caption": caption,
             "parse_mode": "HTML",
+            "disable_notification": silent,
         }
         if reply_markup:
             payload["reply_markup"] = reply_markup
@@ -890,6 +1040,7 @@ def send_telegram_deal(token, chat_id, deal):
         "chat_id": chat_id,
         "text": caption,
         "parse_mode": "HTML",
+        "disable_notification": silent,
     }
     if reply_markup:
         payload["reply_markup"] = reply_markup
@@ -1042,6 +1193,12 @@ def main():
         notify_telegram(selected, previous_ids)
     except Exception as exc:  # noqa: BLE001
         log("Telegram notification skipped after error: %s" % exc)
+
+    # 아침 8~11시(KST) '오늘의 특가 TOP 5' 묶음 리포트 (하루 1회 · price_history.json _meta 기록)
+    try:
+        notify_morning_digest(selected)
+    except Exception as exc:  # noqa: BLE001
+        log("Morning digest skipped after error: %s" % exc)
     return 0
 
 

@@ -8,7 +8,9 @@
           옛 워크플로 env(MIN_PRICE/MAX_DEALS) 무시 · 부분 실패 시 골드박스 보존 ·
           텔레그램 자동 알림(환경변수 가드·신규 딜만·최대 5개·실패 방어·캡션) ·
           30일 가격 히스토리 시드·30일/60일 정리·동일 가격(하락 없음)·
-          실제 하락(prevPrice/priceDropPct/isLowest30d)·하락 배지 캡션
+          실제 하락(prevPrice/priceDropPct/isLowest30d)·하락 배지 캡션 ·
+          v26: 야간 무음(disable_notification KST 22~08시)·아침 8시 TOP 5 묶음 1일 1회
+          (_meta.morningDigestDate)·캡션 확인 시각·제휴 문구
 """
 
 import contextlib
@@ -70,6 +72,22 @@ class FetchCoupangDealsTest(unittest.TestCase):
             "COUPANG_SECRET_KEY": "test-secret",
             "SUB_ID": "mealmaster_hotdeal",
         }
+        # 시각 의존 테스트를 결정적으로: 기본은 KST 14:00 (아침 묶음 시간대 밖 · 소리 켜기)
+        self.set_kst(14, 0)
+
+    def set_kst(self, hour, minute=0, day=31):
+        """kst_now 를 KST 고정 시각으로 patch (v26 야간 무음·아침 묶음 테스트용)."""
+        fixed = datetime(2026, 12, day, hour, minute, 0, tzinfo=self.mod.KST)
+
+        def fake_kst_now(now=None):
+            if now is None:
+                return fixed
+            if now.tzinfo is None:
+                now = now.replace(tzinfo=self.mod.KST)
+            return now.astimezone(self.mod.KST)
+
+        self.mod.kst_now = fake_kst_now
+        return fixed
 
     def run_main(self, goldbox=None, search=None, extra_env=None):
         env = dict(self.env)
@@ -930,6 +948,196 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertTrue(caption.startswith("📉 <b>30일 최저가! (-33%)</b>\n"))
         self.assertIn("<s>12,000원</s>", caption)
         self.assertTrue(data["deals"][0]["isLowest30d"])
+
+    # ---- v26: 야간 무음 · 아침 8시 TOP 5 묶음 · 캡션 확인 시각 ----
+    def test_quiet_hours_kst_boundaries(self):
+        for hour in (22, 23, 0, 3, 5, 7):
+            now = datetime(2026, 12, 31, hour, 30, tzinfo=self.mod.KST)
+            self.assertTrue(self.mod.is_quiet_hours_kst(now), hour)
+        for hour in (8, 9, 12, 18, 21):
+            now = datetime(2026, 12, 31, hour, 30, tzinfo=self.mod.KST)
+            self.assertFalse(self.mod.is_quiet_hours_kst(now), hour)
+        # 분 단위 경계: 21:59 낮 / 22:00 무음 / 07:59 무음 / 08:00 낮
+        self.assertFalse(self.mod.is_quiet_hours_kst(datetime(2026, 12, 31, 21, 59, tzinfo=self.mod.KST)))
+        self.assertTrue(self.mod.is_quiet_hours_kst(datetime(2026, 12, 31, 22, 0, tzinfo=self.mod.KST)))
+        self.assertTrue(self.mod.is_quiet_hours_kst(datetime(2026, 12, 31, 7, 59, tzinfo=self.mod.KST)))
+        self.assertFalse(self.mod.is_quiet_hours_kst(datetime(2026, 12, 31, 8, 0, tzinfo=self.mod.KST)))
+
+    def test_night_payload_sets_disable_notification_true(self):
+        self.set_kst(23, 15)
+        goldbox = goldbox_payload([product("G1", "골드박스 밤 상품", 9000)])
+        code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.telegram_calls), 1)
+        payload = self.telegram_calls[0]["payload"]
+        self.assertIs(payload.get("disable_notification"), True)
+        self.assertIn("🕒 23:15 KST 확인", payload["caption"])
+
+    def test_day_payload_keeps_sound_on(self):
+        self.set_kst(14, 5)
+        goldbox = goldbox_payload([product("G1", "골드박스 낮 상품", 9000)])
+        code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.telegram_calls), 1)
+        payload = self.telegram_calls[0]["payload"]
+        self.assertIs(payload.get("disable_notification"), False)
+        self.assertIn("🕒 14:05 KST 확인", payload["caption"])
+
+    def test_night_sendmessage_fallback_also_silent(self):
+        self.set_kst(2, 30)
+        goldbox = goldbox_payload([{
+            "productId": "NOIMG",
+            "productName": "이미지 없는 밤 상품",
+            "productPrice": 9000,
+            "productUrl": "https://link.coupang.com/re/AFFSDP?pageKey=NOIMG",
+            "isRocket": False,
+        }])
+        code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual([c["method"] for c in self.telegram_calls], ["sendMessage"])
+        self.assertIs(self.telegram_calls[0]["payload"].get("disable_notification"), True)
+
+    def test_morning_digest_window_boundaries(self):
+        self.assertFalse(self.mod.is_morning_digest_window(datetime(2026, 12, 31, 7, 59, tzinfo=self.mod.KST)))
+        self.assertTrue(self.mod.is_morning_digest_window(datetime(2026, 12, 31, 8, 0, tzinfo=self.mod.KST)))
+        self.assertTrue(self.mod.is_morning_digest_window(datetime(2026, 12, 31, 10, 59, tzinfo=self.mod.KST)))
+        self.assertFalse(self.mod.is_morning_digest_window(datetime(2026, 12, 31, 11, 0, tzinfo=self.mod.KST)))
+
+    def digest_calls(self):
+        return [
+            c for c in self.telegram_calls
+            if c["method"] == "sendMessage"
+            and str(c["payload"].get("text") or "").startswith("☀️ [식단선생] 오늘의 특가 TOP 5")
+        ]
+
+    def test_morning_digest_sends_top5_html_once_per_day(self):
+        self.set_kst(9, 7)
+        goldbox = goldbox_payload([
+            product("G1", "골드박스 1", 10000),
+            product("G2", "골드박스 2", 12000, rocket=True),
+            product("G3", "골드박스 3", 14000),
+            product("G4", "골드박스 4", 16000),
+            product("G5", "골드박스 5", 18000, rocket=True),
+            product("G6", "골드박스 6", 20000),
+        ])
+        code, data, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        digests = self.digest_calls()
+        self.assertEqual(len(digests), 1)
+        payload = digests[0]["payload"]
+        self.assertEqual(digests[0]["token"], "123456:TEST-TOKEN")
+        self.assertEqual(payload["chat_id"], "-1001234567890")
+        self.assertEqual(payload["parse_mode"], "HTML")
+        self.assertIs(payload["disable_web_page_preview"], True)
+        self.assertIs(payload["disable_notification"], False)
+        lines = payload["text"].split("\n")
+        self.assertEqual(lines[0], "☀️ [식단선생] 오늘의 특가 TOP 5")
+        numbered = [line for line in lines if line[:3] in ("1. ", "2. ", "3. ", "4. ", "5. ")]
+        self.assertEqual(len(numbered), 5)
+        self.assertTrue(numbered[0].startswith("1. 골드박스 6 — <b>20,000원</b> (<a href=\"https://"))
+        self.assertTrue(numbered[0].endswith(">링크</a>)"))
+        self.assertIn("골드박스 2", "\n".join(numbered))
+        self.assertNotIn("골드박스 1", "\n".join(numbered))  # 가장 싼 6번째는 제외
+        self.assertEqual(
+            lines[-1],
+            "🕒 09:07 KST 기준 · 이 글의 링크로 구매하면 일정 수수료를 받을 수 있어요.",
+        )
+        # price_history.json _meta 에 오늘 KST 날짜 기록
+        self.assertEqual(self.read_history()["_meta"]["morningDigestDate"], "2026-12-31")
+
+        # 같은 날 두 번째 실행(30분 뒤)에서는 다시 보내지 않는다
+        self.set_kst(9, 37)
+        self.telegram_calls.clear()
+        code, data, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual(self.digest_calls(), [])
+
+    def test_morning_digest_not_sent_outside_window(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 10000)])
+        for hour, minute in ((7, 59), (11, 0), (14, 0), (22, 30)):
+            self.set_kst(hour, minute)
+            self.telegram_calls.clear()
+            code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+            self.assertEqual(code, 0)
+            self.assertEqual(self.digest_calls(), [], (hour, minute))
+        self.assertNotIn("morningDigestDate", self.read_history().get("_meta", {}))
+
+    def test_morning_digest_priority_lowest30d_discount_price(self):
+        stamp = self.set_kst(9, 30)
+        deals = [
+            {"id": "A", "title": "일반 비싼", "price": 50000, "url": "https://x/a",
+             "badge": "골드박스", "source": "goldbox"},
+            {"id": "B", "title": "30일 최저가", "price": 12000, "url": "https://x/b",
+             "badge": "골드박스", "source": "goldbox", "isLowest30d": True, "priceDropPct": 10},
+            {"id": "C", "title": "할인율 높은", "price": 8000, "url": "https://x/c",
+             "badge": "골드박스", "source": "goldbox", "priceDropPct": 40},
+            {"id": "D", "title": "검색 딜", "price": 999999, "url": "https://x/d", "source": "search"},
+        ]
+        text = self.mod.build_morning_digest(deals, now=stamp)
+        lines = [line for line in text.split("\n") if line[:3] in ("1. ", "2. ", "3. ")]
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[0].startswith("1. 30일 최저가 — <b>12,000원</b>"))
+        self.assertTrue(lines[1].startswith("2. 할인율 높은 — <b>8,000원</b>"))
+        self.assertTrue(lines[2].startswith("3. 일반 비싼 — <b>50,000원</b>"))
+        self.assertNotIn("검색 딜", text)  # 골드박스가 있으면 골드박스에서만 뽑는다
+
+    def test_morning_digest_html_escapes_title_and_falls_back_without_goldbox(self):
+        stamp = self.set_kst(8, 0)
+        deals = [
+            {"id": "S1", "title": "검색 <특가> & 상품", "price": 7000,
+             "url": "https://x/s?a=1&b=2", "source": "search"},
+        ]
+        text = self.mod.build_morning_digest(deals, now=stamp)
+        self.assertIn("1. 검색 &lt;특가&gt; &amp; 상품 — <b>7,000원</b>", text)
+        self.assertIn('href="https://x/s?a=1&amp;b=2"', text)
+        self.assertIn("🕒 08:00 KST 기준", text)
+
+    def test_morning_digest_failure_not_recorded_and_retries(self):
+        self.set_kst(9, 0)
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 10000)])
+
+        def fail_digest(token, method, payload):
+            if method == "sendMessage":
+                raise RuntimeError("Telegram API HTTP 500: server error")
+            return {"ok": True}
+
+        self.telegram_handler = fail_digest
+        code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertNotIn("morningDigestDate", self.read_history().get("_meta", {}))
+
+        self.set_kst(9, 30)
+        self.telegram_calls.clear()
+        self.telegram_handler = lambda token, method, payload: {"ok": True}
+        code, _, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.digest_calls()), 1)
+        self.assertEqual(self.read_history()["_meta"]["morningDigestDate"], "2026-12-31")
+
+    def test_morning_digest_skipped_without_telegram_env(self):
+        self.set_kst(9, 0)
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 10000)])
+        code, _, _ = self.run_main(goldbox, {}, {})
+        self.assertEqual(code, 0)
+        self.assertEqual(self.telegram_calls, [])
+        self.assertNotIn("morningDigestDate", self.read_history().get("_meta", {}))
+
+    def test_telegram_caption_checked_time_and_disclosure_at_bottom(self):
+        self.set_kst(9, 7)
+        caption = self.mod.build_telegram_caption(self.base_telegram_deal())
+        lines = caption.split("\n")
+        self.assertEqual(lines[-2], "🕒 09:07 KST 확인")
+        self.assertEqual(lines[-1], "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요.")
+
+    def test_telegram_caption_footer_survives_long_title(self):
+        self.set_kst(18, 45)
+        caption = self.mod.build_telegram_caption(
+            dict(self.base_telegram_deal(), title="가" * 500)
+        )
+        self.assertLessEqual(len(caption), self.mod.TELEGRAM_CAPTION_LIMIT)
+        self.assertTrue(
+            caption.endswith("🕒 18:45 KST 확인\n※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요.")
+        )
 
     def test_telegram_api_call_posts_json_and_checks_ok(self):
         captured = {}

@@ -69,6 +69,15 @@
         <div class="chips" id="categoryChips" role="tablist" aria-label="카테고리"></div>
       </div>
 
+      <div class="list-toolbar" id="listToolbar" hidden>
+        <div class="sort-bar" id="sortBar" role="group" aria-label="정렬">
+          <button class="sort-chip is-active" type="button" data-sort="latest" aria-pressed="true">최신순</button>
+          <button class="sort-chip" type="button" data-sort="price" aria-pressed="false">낮은가격순</button>
+          <button class="sort-chip" type="button" data-sort="discount" aria-pressed="false">할인율순</button>
+        </div>
+        <span class="checked-at" id="checkedAt" hidden></span>
+      </div>
+
       <section class="sections" id="sections" aria-live="polite"></section>
 
       <section class="results" id="searchResults" hidden aria-live="polite">
