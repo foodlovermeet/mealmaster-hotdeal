@@ -3,9 +3,7 @@ name: Update hot deals
 on:
   schedule:
     # 하루 3회 · KST 08:00 / 12:00 / 18:00 (UTC 23:00 / 03:00 / 09:00)
-    - cron: "0 23 * * *"
-    - cron: "0 3 * * *"
-    - cron: "0 9 * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:
