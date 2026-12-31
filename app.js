@@ -762,7 +762,7 @@
   /* 상단 뒤로가기(웹뷰 물리키 대응): history.back() 우선, 실패/히스토리 없으면 식단선생 페이지로 폴백 */
   if (els.backBtn) {
     els.backBtn.addEventListener('click', function () {
-      var fallbackUrl = state.config.appUrl || './mealmaster-app.html';
+      var fallbackUrl = state.config.appUrl || 'https://foodlovermeet.github.io/index';
       var beforeHref = window.location.href;
       if (window.history.length > 1) {
         window.history.back();
