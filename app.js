@@ -803,7 +803,7 @@
               (discounted ? '<span class="hero-discount' + (pd.drop ? ' is-drop' : '') + '">' + pctText + '</span>' : '') +
               '<span class="hero-price">' + esc(formatPrice(deal.price)) + priceArrowHtml() + '</span>' +
             '</span>' +
-            '<span class="hero-cta" aria-hidden="true">확인 <span class="hero-cta-arrow">→</span></span>' +
+            '<span class="hero-cta" aria-hidden="true">' + (deal.rocket ? '와우가?' : '쿠폰가?') + ' <span class="hero-cta-arrow">→</span></span>' +
             (pd.ref > 0 ? '<span class="hero-original' + (pd.drop ? ' is-prev' : '') + '">' + esc(formatPrice(pd.ref)) + '</span>' : '') +
           '</span>' +
         '</span>' +
