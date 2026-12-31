@@ -70,8 +70,10 @@ TELEGRAM_TIMEOUT = 15
 DISCLOSURE_LINE = (
     "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
 )
-# 단건 캡션 맨 아래 두 줄 (확인 시각 + 짧은 제휴 안내)
+# 단건 캡션 맨 아래 (확인 시각 + 와우·쿠폰 추가 할인 안내 + 짧은 제휴 안내)
 TELEGRAM_CAPTION_DISCLOSURE = "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
+# v31: 단건 캡션·아침 TOP 5 묶음 하단 1줄 — 와우·쿠폰 추가 할인 확인 유도
+TELEGRAM_WOW_HINT = "💡 와우·쿠폰 추가 할인 확인해 보세요!"
 # 야간 무음 전송: KST 22:00 ~ 07:59 는 disable_notification=true, 08:00 ~ 21:59 는 소리 켜기
 TELEGRAM_QUIET_START_HOUR = 22
 TELEGRAM_QUIET_END_HOUR = 8
@@ -831,7 +833,7 @@ def is_morning_digest_window(now=None):
 
 
 def build_telegram_caption(deal, now=None):
-    """텔레그램 HTML 캡션: 제목·가격·쿠팡 링크 + 맨 아래 확인 시각·제휴 안내 2줄."""
+    """텔레그램 HTML 캡션: 제목·가격·쿠팡 링크 + 맨 아래 확인 시각·와우·쿠폰 안내·제휴 안내."""
     title = str(deal.get("title") or "").strip()
     url = str(deal.get("url") or "").strip()
     price = to_int(deal.get("price"))
@@ -872,9 +874,9 @@ def build_telegram_caption(deal, now=None):
     lines.append(price_line)
     body = "\n".join(lines)
 
-    # 캡션 맨 아래: 확인 시각 + 짧은 제휴 안내 (잘려도 이 두 줄은 남긴다)
+    # 캡션 맨 아래: 확인 시각 + 와우·쿠폰 안내 + 짧은 제휴 안내 (잘려도 이 줄들은 남긴다)
     stamp = kst_now(now).strftime("%H:%M")
-    footer = "🕒 %s KST 확인\n%s" % (stamp, TELEGRAM_CAPTION_DISCLOSURE)
+    footer = "🕒 %s KST 확인\n%s\n%s" % (stamp, TELEGRAM_WOW_HINT, TELEGRAM_CAPTION_DISCLOSURE)
     caption = body + "\n" + footer
     if len(caption) > TELEGRAM_CAPTION_LIMIT:
         keep = TELEGRAM_CAPTION_LIMIT - len(footer) - 2
@@ -922,6 +924,7 @@ def build_morning_digest(deals, now=None):
         link = '<a href="%s">링크</a>' % html.escape(url, quote=True)
         lines.append("%d. %s — <b>%s</b> (%s)" % (index, html.escape(title), price, link))
     lines.append("")
+    lines.append(TELEGRAM_WOW_HINT)
     lines.append(TELEGRAM_DIGEST_FOOTER % stamp)
     return "\n".join(lines)
 

@@ -582,6 +582,11 @@
     return '<span class="badge badge-lowest">📉 30일 최저가</span>';
   }
 
+  /* v31: '표시 가격보다 더 내려갈 수 있다' 신호 — 가격 숫자 뒤 작은 ↓ */
+  function priceArrowHtml() {
+    return '<span class="price-arrow" aria-hidden="true">↓</span>';
+  }
+
   function cardHtml(deal) {
     var badges = [];
     if (deal.isLowest30d) badges.push(lowestBadgeHtml());
@@ -594,6 +599,8 @@
     var pctText = pctBadgeText(pd);
     var unitText = computeUnitPrice(deal.title, deal.price, deal.category);
     var liked = Boolean(state.likes[deal.id]);
+    /* v31: 가격 옆 클릭 유도 미니 알약 — 로켓배송은 '와우가?', 일반 배송은 '쿠폰가?' */
+    var wowChip = '<span class="wow-chip' + (deal.rocket ? '' : ' is-coupon') + '">' + (deal.rocket ? '와우가?' : '쿠폰가?') + '</span>';
 
     return '<article class="deal-card">' +
       '<a class="deal-link" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' 쿠팡에서 보기">' +
@@ -607,7 +614,8 @@
           '<h3 class="deal-title">' + esc(deal.title) + '</h3>' +
           '<div class="deal-price-row">' +
             (pctText ? '<span class="deal-discount' + (pd.drop ? ' is-drop' : '') + '">' + pctText + '</span>' : '') +
-            '<span class="deal-price">' + esc(formatPrice(deal.price)) + '</span>' +
+            '<span class="deal-price">' + esc(formatPrice(deal.price)) + priceArrowHtml() + '</span>' +
+            wowChip +
             (pd.ref > 0 ? '<span class="deal-original' + (pd.drop ? ' is-prev' : '') + '">' + esc(formatPrice(pd.ref)) + '</span>' : '') +
           '</div>' +
           (unitText ? '<div class="deal-unit">' + esc(unitText) + '</div>' : '') +
@@ -793,8 +801,9 @@
           '<span class="hero-price-row">' +
             '<span class="hero-price-box' + (discounted ? '' : ' no-discount') + '">' +
               (discounted ? '<span class="hero-discount' + (pd.drop ? ' is-drop' : '') + '">' + pctText + '</span>' : '') +
-              '<span class="hero-price">' + esc(formatPrice(deal.price)) + '</span>' +
+              '<span class="hero-price">' + esc(formatPrice(deal.price)) + priceArrowHtml() + '</span>' +
             '</span>' +
+            '<span class="hero-cta" aria-hidden="true">확인 <span class="hero-cta-arrow">→</span></span>' +
             (pd.ref > 0 ? '<span class="hero-original' + (pd.drop ? ' is-prev' : '') + '">' + esc(formatPrice(pd.ref)) + '</span>' : '') +
           '</span>' +
         '</span>' +
@@ -1363,7 +1372,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v28',
+      version: 'v31',
       computeUnitPrice: computeUnitPrice,
       formatClockKst: formatClockKst
     };

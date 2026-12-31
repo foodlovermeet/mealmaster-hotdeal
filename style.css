@@ -367,6 +367,18 @@ img { display: block; max-width: 100%; }
   white-space: nowrap;
 }
 
+/* v31: 가격 숫자 뒤 작은 ↓ — '여기서 더 내려갈 수 있다' 시각 신호 */
+.price-arrow {
+  display: inline-block;
+  margin-left: 1px;
+  font-size: .74em;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--coral-strong);
+  vertical-align: 0;
+}
+
 .hero-original {
   font-size: 10.5px;
   font-weight: 600;
@@ -377,6 +389,26 @@ img { display: block; max-width: 100%; }
   text-decoration-thickness: 1.5px;
   white-space: nowrap;
 }
+
+/* v31: 히어로 가격 옆 미니 CTA '확인 →' (줄 높이 52px 유지) */
+.hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, .78);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .2);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(150, 30, 0, .3);
+}
+.hero-cta-arrow { font-size: 11px; font-weight: 900; line-height: 1; }
 
 .hero-row-media {
   position: relative;
@@ -856,6 +888,29 @@ img { display: block; max-width: 100%; }
   color: #9b918b;
   text-decoration: line-through;
   text-decoration-thickness: 1px;
+}
+
+/* v31: 가격 옆 클릭 유도 미니 알약 (로켓배송 '와우가?' · 일반 '쿠폰가?') */
+.wow-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 1px 5px 2px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff8a1f 0%, #ff5a2a 100%);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(255, 90, 42, .28);
+}
+.wow-chip.is-coupon {
+  background: #fff4ed;
+  color: #d9480f;
+  box-shadow: inset 0 0 0 1px #ffc2a1;
 }
 
 /* v26: 단가 보조 텍스트 (1개당 / 100g당 / 100ml당) */
@@ -1341,10 +1396,13 @@ a.modal-btn { text-decoration: none; }
   .hero-price { font-size: 12.5px; }
   .hero-discount { font-size: 10px; padding: 1px 4px; }
   .hero-original { font-size: 10px; }
+  .hero-cta { padding: 1px 6px; gap: 1px; font-size: 9.5px; }
+  .hero-cta-arrow { font-size: 10px; }
   .deal-row { gap: 9px; }
   .deal-row .deal-card { flex-basis: 144px; width: 144px; }
   .deal-discount { font-size: 11.5px; }
   .deal-price { font-size: 15px; }
+  .wow-chip { padding: 1px 4px 2px; font-size: 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
