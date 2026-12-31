@@ -19,6 +19,7 @@
     '기타': '🧺'
   };
   var SECTION_EMOJI = {
+    influencer: '✨',
     latest: '🔥',
     food: '🍎',
     appliance: '🍳',
@@ -27,6 +28,11 @@
 
   /* 섹션 정의 — match: 해당 섹션에 들어갈 딜 */
   var SECTIONS = [
+    {
+      key: 'influencer',
+      title: '인플루언서 딜',
+      match: function (d) { return d.influencer; }
+    },
     {
       key: 'latest',
       title: '최신 딜',
@@ -52,6 +58,7 @@
   var els = {
     sampleBanner: document.getElementById('sampleBanner'),
     heroSection: document.getElementById('heroSection'),
+    influencerBanner: document.getElementById('influencerBanner'),
     searchInput: document.getElementById('searchInput'),
     searchClear: document.getElementById('searchClear'),
     categoryChips: document.getElementById('categoryChips'),
@@ -87,7 +94,8 @@
     config: {
       kakaoOpenChatUrl: '',
       telegramChannelUrl: '',
-      museUrl: ''
+      museUrl: '',
+      influencerUrl: ''
     }
   };
 
@@ -186,6 +194,8 @@
       rocketFresh: Boolean(raw.rocket_fresh != null ? raw.rocket_fresh : raw.rocketFresh),
       badge: typeof raw.badge === 'string' ? raw.badge.trim() : '',
       isNew: Boolean(raw.is_new != null ? raw.is_new : raw.isNew),
+      source: typeof raw.source === 'string' ? raw.source.trim() : '',
+      influencer: Boolean(raw.is_influencer != null ? raw.is_influencer : raw.isInfluencer) || raw.source === 'influencer',
       url: typeof raw.url === 'string' ? raw.url.trim() : '#',
       order: index
     };
@@ -322,15 +332,38 @@
 
   /* ---------- rendering: hero (오늘의 초특가) ---------- */
 
+  /* 히어로(오늘의 초특가)는 3만 원 이상 상품에서만 선정한다.
+     1순위: 3만 원 이상 + 할인율 있는 딜 중 최고 할인율(동률 시 가격 높은 순 → 앞 순서)
+     2순위: 3만 원 이상 골드박스 딜 → 없으면 첫 번째 3만 원 이상 딜
+     fallback: 3만 원 이상 딜이 하나도 없을 때만 전체 딜 대상으로 기존 방식 */
+  var HERO_MIN_PRICE = 30000;
+
+  function bestDiscounted(deals) {
+    if (!deals.length) return null;
+    var sorted = deals.slice().sort(function (a, b) {
+      return (b.discount - a.discount) || (b.price - a.price) || byOrder(a, b);
+    });
+    return sorted[0];
+  }
+
   function pickHero() {
     if (!state.deals.length) return null;
-    var discounted = state.deals.filter(function (d) { return d.original > d.price && d.discount > 0; });
-    if (discounted.length) {
-      discounted.sort(function (a, b) {
-        return (b.discount - a.discount) || byOrder(a, b);
-      });
-      return discounted[0];
+
+    var premium = state.deals.filter(function (d) { return d.price >= HERO_MIN_PRICE; });
+    if (premium.length) {
+      var premiumDiscounted = premium.filter(function (d) { return d.original > d.price && d.discount > 0; });
+      var bestPremium = bestDiscounted(premiumDiscounted);
+      if (bestPremium) return bestPremium;
+
+      var goldbox = premium.filter(function (d) { return d.badge === '골드박스'; });
+      if (goldbox.length) return goldbox.slice().sort(byOrder)[0];
+      return premium.slice().sort(byOrder)[0];
     }
+
+    /* 3만 원 이상 딜이 하나도 없을 때만 기존 방식으로 대체 */
+    var discounted = state.deals.filter(function (d) { return d.original > d.price && d.discount > 0; });
+    var best = bestDiscounted(discounted);
+    if (best) return best;
     return state.deals.slice().sort(byOrder)[0];
   }
 
@@ -348,8 +381,12 @@
     els.heroSection.hidden = false;
     els.heroSection.innerHTML =
       '<a class="hero-card" href="' + esc(safeUrl(top.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="오늘의 초특가 · ' + esc(top.title) + ' · ' + esc(formatPrice(top.price)) + ' 쿠팡에서 보기">' +
+        '<span class="hero-watermark" aria-hidden="true"><img src="assets/mealmaster-avatar.jpg" alt="" loading="eager" decoding="async"></span>' +
         '<div class="hero-info">' +
-          '<span class="hero-kicker">🔥 오늘의 초특가</span>' +
+          '<div class="hero-badges">' +
+            '<span class="hero-kicker">🔥 오늘의 초특가</span>' +
+            '<span class="hero-brand-badge"><img class="hero-brand-avatar" src="assets/mealmaster-avatar.jpg" alt="" width="24" height="24" loading="eager" decoding="async"><span>식단선생 PICK</span></span>' +
+          '</div>' +
           '<p class="hero-title">' + esc(top.title) + '</p>' +
           '<div class="hero-price-row">' +
             '<span class="hero-price-box">' +
@@ -366,6 +403,27 @@
       '</a>';
   }
 
+  /* ---------- rendering: influencer store banner ---------- */
+
+  function renderInfluencerBanner() {
+    var url = state.config.influencerUrl;
+    if (!url) {
+      els.influencerBanner.hidden = true;
+      els.influencerBanner.innerHTML = '';
+      return;
+    }
+    els.influencerBanner.innerHTML =
+      '<a class="infl-card" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-label="식단선생 쿠팡 인플루언서 스토어 (allmasterkor) 바로가기">' +
+        '<span class="infl-ico" aria-hidden="true">✨</span>' +
+        '<span class="infl-text">' +
+          '<span class="infl-title">식단선생 쿠팡 인플루언서 스토어 <span class="infl-handle">(allmasterkor)</span></span>' +
+          '<span class="infl-sub">식단선생이 고른 상품을 한곳에서</span>' +
+        '</span>' +
+        '<span class="infl-cta">바로가기 <span aria-hidden="true">→</span></span>' +
+      '</a>';
+    els.influencerBanner.hidden = false;
+  }
+
   /* ---------- rendering: view switch (sections ↔ filtered grid) ---------- */
 
   function renderView() {
@@ -375,6 +433,7 @@
       els.searchResults.hidden = true;
       els.sections.hidden = true;
       els.heroSection.hidden = true;
+      els.influencerBanner.hidden = true;
       els.emptyState.hidden = false;
       els.emptyTitle.textContent = '아직 준비된 핫딜이 없어요';
       els.emptyDesc.textContent = '조금 뒤에 다시 확인해 주세요.';
@@ -386,6 +445,7 @@
       els.searchResults.hidden = true;
       els.sections.hidden = false;
       els.heroSection.hidden = false;
+      els.influencerBanner.hidden = !state.config.influencerUrl;
       els.emptyState.hidden = true;
       els.resetSearchBtn.hidden = false;
       return;
@@ -393,6 +453,7 @@
 
     els.sections.hidden = true;
     els.heroSection.hidden = true;
+    els.influencerBanner.hidden = true;
 
     var q = state.query.trim();
     var results = state.deals.filter(function (d) {
@@ -443,6 +504,7 @@
     renderSampleBanner();
     renderChips();
     renderHero();
+    renderInfluencerBanner();
     renderSections();
     renderUpdatedAt();
     renderView();
@@ -461,6 +523,7 @@
     for (var i = 0; i < 6; i++) skeletons += skeletonCardHtml();
     els.heroSection.hidden = false;
     els.heroSection.innerHTML = '<div class="hero-skeleton skeleton-shimmer" aria-hidden="true"></div>';
+    els.influencerBanner.hidden = true;
     els.searchResults.hidden = true;
     els.emptyState.hidden = true;
     els.sections.hidden = false;
@@ -593,6 +656,7 @@
         state.config.kakaoOpenChatUrl = validHttpUrl(data.kakaoOpenChatUrl);
         state.config.telegramChannelUrl = validHttpUrl(data.telegramChannelUrl);
         state.config.museUrl = validHttpUrl(data.museUrl);
+        state.config.influencerUrl = validHttpUrl(data.influencerUrl);
         syncPicksTab();
       })
       .catch(function () { /* config.json is optional */ });
@@ -644,6 +708,7 @@
         els.emptyState.hidden = true;
         els.heroSection.hidden = true;
         els.heroSection.innerHTML = '';
+        els.influencerBanner.hidden = true;
         els.updatedAt.hidden = true;
         els.errorState.hidden = false;
       });

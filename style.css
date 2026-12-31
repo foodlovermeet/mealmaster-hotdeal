@@ -101,6 +101,18 @@ img { display: block; max-width: 100%; }
   min-width: 0;
 }
 
+.brand-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  background: #ffe4d6;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1.5px #ffb394, 0 2px 6px rgba(140, 30, 0, .16);
+}
+
 .brand-flame { font-size: 21px; line-height: 1; }
 
 .brand-name {
@@ -207,11 +219,20 @@ img { display: block; max-width: 100%; }
 .hero-card::after { width: 130px; height: 130px; left: -50px; bottom: -80px; background: rgba(255, 255, 255, .10); }
 
 .hero-info {
+  position: relative;
+  z-index: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+}
+
+.hero-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 6px;
 }
 
 .hero-kicker {
@@ -226,6 +247,56 @@ img { display: block; max-width: 100%; }
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;
+}
+
+.hero-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .94);
+  color: #c2331a;
+  box-shadow: 0 2px 8px rgba(140, 30, 0, .20);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.hero-brand-avatar {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  background: #ffe4d6;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px rgba(255, 90, 42, .35);
+}
+
+.hero-watermark {
+  position: absolute;
+  left: -22px;
+  bottom: -30px;
+  width: 168px;
+  height: 168px;
+  z-index: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  opacity: .15;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, #000 46%, transparent 72%);
+  mask-image: radial-gradient(circle at 50% 45%, #000 46%, transparent 72%);
+}
+.hero-watermark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  filter: grayscale(1) contrast(1.05);
 }
 
 .hero-title {
@@ -327,6 +398,7 @@ img { display: block; max-width: 100%; }
 
 .hero-media {
   position: relative;
+  z-index: 1;
   align-self: center;
   width: 108px;
   height: 108px;
@@ -346,6 +418,88 @@ img { display: block; max-width: 100%; }
   height: 170px;
   border-radius: var(--radius-lg);
   background: #ffe9db;
+}
+
+/* ---------- Influencer store banner ---------- */
+.influencer-banner { margin-bottom: 14px; }
+.influencer-banner[hidden] { display: none; }
+
+.infl-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px 11px 13px;
+  border: 1px solid #ffd6bf;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fffaf6 0%, #fff0e3 100%);
+  box-shadow: 0 3px 10px rgba(140, 30, 0, .07);
+  color: var(--ink);
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.infl-card:hover {
+  transform: translateY(-1px);
+  border-color: #ffc3a3;
+  box-shadow: 0 6px 14px rgba(140, 30, 0, .11);
+}
+.infl-card:active { transform: scale(.995); }
+
+.infl-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #ffe0cc, 0 2px 5px rgba(140, 30, 0, .08);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.infl-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.infl-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: #b3341a;
+  word-break: keep-all;
+}
+.infl-handle { font-weight: 700; color: #c4623f; white-space: nowrap; }
+
+.infl-sub {
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: #9a6a55;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.infl-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff8a1f, #ff4a2e);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(255, 90, 42, .28);
 }
 
 /* ---------- Controls: search + chips ---------- */
@@ -1065,6 +1219,8 @@ a.modal-btn { text-decoration: none; }
   .hero-card { column-gap: 20px; padding: 20px 20px 20px 24px; }
   .hero-media { width: 136px; height: 136px; border-radius: 18px; }
   .hero-kicker { font-size: 12px; }
+  .hero-brand-badge { font-size: 12px; }
+  .hero-brand-avatar { width: 25px; height: 25px; }
   .hero-title { font-size: 17px; }
   .hero-price-box { gap: 8px; padding: 6px 13px 6px 6px; }
   .hero-price { font-size: 23px; }
@@ -1083,7 +1239,15 @@ a.modal-btn { text-decoration: none; }
 @media (max-width: 380px) {
   .content { padding-left: 12px; padding-right: 12px; }
   .brand-name { font-size: 17px; }
+  .brand-avatar { width: 30px; height: 30px; }
+  .hero-brand-badge { font-size: 10px; gap: 4px; padding: 2px 7px 2px 2px; }
+  .hero-brand-avatar { width: 22px; height: 22px; }
+  .hero-watermark { width: 140px; height: 140px; }
   .hero-card { column-gap: 10px; padding: 14px 12px 14px 14px; }
+  .infl-card { gap: 8px; padding: 10px 10px 10px 11px; }
+  .infl-ico { width: 32px; height: 32px; font-size: 16px; }
+  .infl-title { font-size: 11.5px; }
+  .infl-cta { padding: 7px 9px; font-size: 11px; }
   .hero-media { width: 92px; height: 92px; }
   .hero-title { font-size: 14px; }
   .hero-price-box { gap: 5px; padding: 4px 9px 4px 4px; }

@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#ff5a2a">
   <meta name="color-scheme" content="light">
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" as="image" href="assets/mealmaster-avatar.jpg">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
@@ -26,6 +27,7 @@
       <p class="disclosure-bar" role="note">이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
       <header class="topbar">
         <a class="brand" href="./" aria-label="식단선생 핫딜 홈">
+          <img class="brand-avatar" src="assets/mealmaster-avatar.jpg" alt="" width="32" height="32">
           <span class="brand-flame" aria-hidden="true">🔥</span>
           <span class="brand-name">식단선생 핫딜</span>
         </a>
@@ -47,6 +49,8 @@
       </div>
 
       <section class="hero-section" id="heroSection" aria-label="오늘의 초특가" hidden></section>
+
+      <div class="influencer-banner" id="influencerBanner" hidden></div>
 
       <div class="controls">
         <div class="search-box" role="search">
