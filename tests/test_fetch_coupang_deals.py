@@ -9,11 +9,14 @@
           텔레그램 자동 알림(환경변수 가드·신규 딜만·최대 5개·실패 방어·캡션)
 """
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -309,6 +312,173 @@ class FetchCoupangDealsTest(unittest.TestCase):
         )
         self.assertEqual(self.mod.DEFAULT_MIN_PRICE, 5000)
         self.assertEqual(self.mod.DEFAULT_MAX_DEALS, 60)
+
+    # ---- 키워드 검색 1시간(50분 간격) 분리 ----
+    def now_utc(self):
+        return datetime.now(timezone.utc)
+
+    def iso_ago(self, minutes):
+        return (self.now_utc() - timedelta(minutes=minutes)).isoformat(timespec="seconds")
+
+    def search_deal(self, pid, keyword, price=7000, rocket=False):
+        return {
+            "id": pid,
+            "title": "%s 검색 상품" % keyword,
+            "image": "https://img.example.com/%s.jpg" % pid,
+            "price": price,
+            "original_price": price,
+            "discount_rate": 0,
+            "category": "식품",
+            "rocket": rocket,
+            "rocket_fresh": False,
+            "free_shipping": False,
+            "badge": "",
+            "is_new": False,
+            "url": "https://link.coupang.com/re/AFFSDP?pageKey=%s" % pid,
+            "source": "search",
+            "keyword": keyword,
+        }
+
+    def write_previous(self, deals, search_updated_at=None):
+        doc = {"mode": "live", "count": len(deals), "deals": deals}
+        if search_updated_at is not None:
+            doc["searchUpdatedAt"] = search_updated_at
+        with open(self.deals_path, "w", encoding="utf-8") as handle:
+            json.dump(doc, handle, ensure_ascii=False)
+
+    def test_should_run_search_thresholds(self):
+        now = datetime(2026, 12, 31, 12, 0, 0, tzinfo=timezone.utc)
+        at = lambda minutes: (now - timedelta(minutes=minutes)).isoformat()
+        run, last, elapsed = self.mod.should_run_search({"searchUpdatedAt": at(49)}, now=now)
+        self.assertFalse(run)
+        self.assertAlmostEqual(elapsed, 49 * 60)
+        self.assertEqual(last, now - timedelta(minutes=49))
+        self.assertTrue(self.mod.should_run_search({"searchUpdatedAt": at(50)}, now=now)[0])
+        self.assertTrue(self.mod.should_run_search({"searchUpdatedAt": at(51)}, now=now)[0])
+        # 값이 없거나 깨져 있으면 실행
+        self.assertTrue(self.mod.should_run_search({}, now=now)[0])
+        self.assertTrue(self.mod.should_run_search(None, now=now)[0])
+        self.assertTrue(self.mod.should_run_search({"searchUpdatedAt": "not-a-date"}, now=now)[0])
+        # Z 표기·타임존 표기도 파싱
+        self.assertFalse(self.mod.should_run_search(
+            {"searchUpdatedAt": "2026-12-31T11:20:00Z"}, now=now)[0])
+        # 미래 시각(시계 오차)도 건너뛰기
+        self.assertFalse(self.mod.should_run_search(
+            {"searchUpdatedAt": at(-5)}, now=now)[0])
+        # FORCE_SEARCH=1 이면 무조건 실행
+        with mock.patch.dict(os.environ, {"FORCE_SEARCH": "1"}, clear=True):
+            self.assertTrue(self.mod.should_run_search({"searchUpdatedAt": at(1)}, now=now)[0])
+
+    def test_search_skipped_under_50min_reuses_cached_search_deals(self):
+        stamp = self.iso_ago(20)
+        self.write_previous(
+            [
+                self.search_deal("S1", "k1"),
+                self.search_deal("T1", "k2"),
+                self.search_deal("S2", "k1", rocket=True),
+                self.search_deal("T2", "k2"),
+                dict(self.search_deal("OLDG", "k1"), source="goldbox", badge="골드박스", keyword=""),
+            ],
+            search_updated_at=stamp,
+        )
+        goldbox = goldbox_payload([product("G1", "골드박스 신규", 9000)])
+        search = {"k1": search_payload([product("NEW1", "새 검색 상품", 8000)])}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code, data, calls = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "k1,k2"})
+        self.assertEqual(code, 0)
+        # search API 는 한 번도 호출되지 않는다
+        self.assertEqual(calls, [])
+        self.assertIn("Search skipped (last run 20m ago); reused 4 cached search deals", buf.getvalue())
+        self.assertNotIn("Search executed", buf.getvalue())
+        # 골드박스 먼저 → 캐시된 검색 딜을 키워드별 round-robin(로켓 우선)으로 재사용
+        self.assertEqual([d["id"] for d in data["deals"]], ["G1", "S2", "T1", "S1", "T2"])
+        self.assertEqual(data["searchUpdatedAt"], stamp)
+        self.assertEqual(data["source"], "coupang_partners_goldbox+search")
+        self.assertEqual(data["count"], 5)
+        # 직전 골드박스 딜(OLDG)·새 검색 결과(NEW1)는 들어오지 않는다
+        self.assertNotIn("OLDG", [d["id"] for d in data["deals"]])
+        self.assertNotIn("NEW1", [d["id"] for d in data["deals"]])
+
+    def test_search_skipped_dedupes_cached_against_goldbox_and_min_price(self):
+        stamp = self.iso_ago(10)
+        self.write_previous(
+            [
+                self.search_deal("S1", "k1", price=8000),
+                self.search_deal("S-CHEAP", "k1", price=4000),
+                self.search_deal("S2", "k1", price=9000),
+            ],
+            search_updated_at=stamp,
+        )
+        goldbox = goldbox_payload([product("S1", "골드박스로 올라온 S1", 8000, rocket=True)])
+        code, data, calls = self.run_main(goldbox, {}, {"DEAL_KEYWORDS": "k1"})
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])
+        ids = [d["id"] for d in data["deals"]]
+        self.assertEqual(ids, ["S1", "S2"])
+        by_id = {d["id"]: d for d in data["deals"]}
+        self.assertEqual(by_id["S1"]["source"], "goldbox")
+        self.assertEqual(by_id["S1"]["badge"], "골드박스")
+        self.assertEqual(data["searchUpdatedAt"], stamp)
+
+    def test_search_executed_after_50min(self):
+        old_stamp = self.iso_ago(51)
+        self.write_previous(
+            [self.search_deal("CACHED", "k1")], search_updated_at=old_stamp
+        )
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        search = {"k1": search_payload([product("NEW1", "새 검색 상품", 8000)])}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code, data, calls = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "k1"})
+        self.assertEqual(code, 0)
+        self.assertEqual([c[0] for c in calls], ["k1"])
+        self.assertIn("Search executed (1 keywords)", buf.getvalue())
+        self.assertNotIn("Search skipped", buf.getvalue())
+        self.assertEqual([d["id"] for d in data["deals"]], ["G1", "NEW1"])
+        saved = self.mod.parse_utc_timestamp(data["searchUpdatedAt"])
+        self.assertIsNotNone(saved)
+        self.assertNotEqual(data["searchUpdatedAt"], old_stamp)
+        self.assertLess(abs((self.now_utc() - saved).total_seconds()), 60)
+        self.assertEqual(data["source"], "coupang_partners_goldbox+search")
+
+    def test_search_executed_on_first_run_and_saves_timestamp(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        search = {"k1": search_payload([product("NEW1", "새 검색 상품", 8000)])}
+        code, data, calls = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "k1"})
+        self.assertEqual(code, 0)
+        self.assertEqual([c[0] for c in calls], ["k1"])
+        self.assertEqual([d["id"] for d in data["deals"]], ["G1", "NEW1"])
+        saved = self.mod.parse_utc_timestamp(data["searchUpdatedAt"])
+        self.assertIsNotNone(saved)
+        self.assertLess(abs((self.now_utc() - saved).total_seconds()), 60)
+
+    def test_force_search_env_overrides_recent_timestamp(self):
+        old_stamp = self.iso_ago(5)
+        self.write_previous([self.search_deal("CACHED", "k1")], search_updated_at=old_stamp)
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        search = {"k1": search_payload([product("NEW1", "새 검색 상품", 8000)])}
+        code, data, calls = self.run_main(goldbox, search, {
+            "DEAL_KEYWORDS": "k1", "FORCE_SEARCH": "1",
+        })
+        self.assertEqual(code, 0)
+        self.assertEqual([c[0] for c in calls], ["k1"])
+        self.assertEqual([d["id"] for d in data["deals"]], ["G1", "NEW1"])
+        self.assertNotEqual(data["searchUpdatedAt"], old_stamp)
+
+    def test_search_skipped_keeps_cached_when_goldbox_fails(self):
+        stamp = self.iso_ago(15)
+        self.write_previous(
+            [self.search_deal("S1", "k1"), self.search_deal("S2", "k1", rocket=True)],
+            search_updated_at=stamp,
+        )
+        goldbox = RuntimeError("Coupang API HTTP 500")
+        code, data, calls = self.run_main(goldbox, {}, {"DEAL_KEYWORDS": "k1"})
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])
+        self.assertEqual([d["id"] for d in data["deals"]], ["S2", "S1"])
+        self.assertEqual(data["source"], "coupang_partners_search")
+        self.assertEqual(data["searchUpdatedAt"], stamp)
 
     # ---- 텔레그램 자동 알림 ----
     def telegram_env(self, **extra):

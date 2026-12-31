@@ -5,8 +5,12 @@
 - Python 표준 라이브러리만 사용 (pip 의존성 없음)
 - 쿠팡파트너스 OpenAPI 공식 HMAC-SHA256 서명 사용
 - 수집 소스 2가지
-  1) 골드박스 API (/products/goldbox) — 1차 수집, 결과는 항상 우선 포함
+  1) 골드박스 API (/products/goldbox) — 1차 수집, 결과는 항상 우선 포함 (매 실행 호출)
   2) 키워드 검색 API (/products/search) — 키워드별 limit=10, 로켓배송 우선
+     · 직전 deals.json 의 searchUpdatedAt(UTC ISO) 기준 50분 이상 지났거나
+       값이 없거나 FORCE_SEARCH=1 일 때만 호출하고, 그때 searchUpdatedAt 을 갱신
+     · 50분 미만이면 호출을 건너뛰고 직전 deals.json 의 source == "search" 딜을
+       그대로 재사용(중복 제거·로켓배송 우선 정렬 유지)
 - 환경변수 COUPANG_ACCESS_KEY / COUPANG_SECRET_KEY 가 비어 있으면
   기존 deals.json 을 그대로 두고 exit 0 으로 안전하게 종료한다.
 
@@ -15,6 +19,7 @@
   DEAL_MAX_DEALS   저장할 최대 상품 수 (기본 60)
   DEAL_KEYWORDS    키워드 검색어 (쉼표 구분, 기본 닭가슴살,밀키트,간식,라면,생수,에어프라이어,텀블러,가습기)
   SUB_ID           쿠팡파트너스 추적 subId (기본 mealmaster_hotdeal)
+  FORCE_SEARCH     "1" 이면 직전 실행 시각과 무관하게 키워드 검색을 강제 실행
   TELEGRAM_BOT_TOKEN  텔레그램 봇 토큰 (TELEGRAM_CHAT_ID 와 둘 다 있을 때만 자동 발송)
   TELEGRAM_CHAT_ID    텔레그램 채널/채팅 ID (비어 있으면 발송하지 않음)
 
@@ -69,6 +74,10 @@ DEFAULT_KEYWORDS = (
 )
 KEYWORD_LIMIT = 10
 KEYWORD_SLEEP_SECONDS = 0.5
+# 키워드 검색은 30분 크론으로 돌 때 1시간에 최대 1회만 호출되도록 50분 간격을 둔다.
+# (키워드 8개 × 1시간 1회 = 최대 8회 호출 → 쿠팡파트너스 10회 제한 안쪽)
+SEARCH_MIN_INTERVAL_MINUTES = 50
+SEARCH_MIN_INTERVAL_SECONDS = SEARCH_MIN_INTERVAL_MINUTES * 60
 
 SOURCE_GOLDBOX = "goldbox"
 SOURCE_SEARCH = "search"
@@ -367,6 +376,86 @@ def write_json_atomic(path, data):
     os.replace(temp_path, path)
 
 
+def parse_utc_timestamp(value):
+    """ISO-8601 타임스탬프 문자열 → timezone-aware UTC datetime. 파싱 실패 시 None."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def force_search_env():
+    """FORCE_SEARCH=1(또는 true/yes/on) 이면 True."""
+    raw = os.environ.get("FORCE_SEARCH", "").strip().lower()
+    return raw in ("1", "true", "yes", "on")
+
+
+def should_run_search(previous, now=None, force=None):
+    """직전 deals.json 의 searchUpdatedAt 기준 키워드 검색 실행 여부.
+
+    반환: (run_search, last_search_dt, elapsed_seconds)
+      - searchUpdatedAt 이 없거나 파싱 불가 → 실행 (last=None, elapsed=None)
+      - FORCE_SEARCH=1 → 실행
+      - now - searchUpdatedAt >= 50분 → 실행
+      - 그 외(< 50분) → 건너뛰고 캐시 재사용
+    """
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    if force is None:
+        force = force_search_env()
+    previous = previous if isinstance(previous, dict) else {}
+    last = parse_utc_timestamp(previous.get("searchUpdatedAt"))
+    if force:
+        elapsed = (now - last).total_seconds() if last else None
+        return True, last, elapsed
+    if last is None:
+        return True, None, None
+    elapsed = (now - last).total_seconds()
+    return elapsed >= SEARCH_MIN_INTERVAL_SECONDS, last, elapsed
+
+
+def cached_search_deals(previous, keywords, min_price, exclude_ids=None):
+    """직전 deals.json 의 source == "search" 딜을 키워드별 큐로 복원.
+
+    - 골드박스·앞선 딜의 ID 는 exclude_ids 로 중복 제거
+    - 현재 키워드 순서를 우선하고, 목록에 없는 과거 키워드는 뒤에 붙인다
+    - 각 큐는 로켓배송 우선(안정 정렬) 유지
+    """
+    seen = set(str(x) for x in (exclude_ids or ()))
+    by_keyword = {}
+    appearance = []
+    deals = previous.get("deals") if isinstance(previous, dict) else None
+    for item in deals or []:
+        if not isinstance(item, dict) or item.get("source") != SOURCE_SEARCH:
+            continue
+        deal_id = str(item.get("id") or "").strip()
+        if not deal_id or deal_id in seen:
+            continue
+        if to_int(item.get("price")) < min_price:
+            continue
+        seen.add(deal_id)
+        keyword = str(item.get("keyword") or "")
+        if keyword not in by_keyword:
+            by_keyword[keyword] = []
+            appearance.append(keyword)
+        by_keyword[keyword].append(item)
+    ordered = [kw for kw in keywords if kw in by_keyword]
+    ordered += [kw for kw in appearance if kw not in ordered]
+    queues = []
+    for kw in ordered:
+        queues.append(sorted(by_keyword[kw], key=lambda d: 0 if d.get("rocket") else 1))
+    return queues, seen
+
+
 def collect_goldbox(access_key, secret_key, sub_id, min_price):
     """골드박스 상품 수집 → (정규화 딜 목록, 성공 여부)."""
     try:
@@ -646,14 +735,37 @@ def main():
     sub_id = os.environ.get("SUB_ID", DEFAULT_SUB_ID).strip()
     keywords = env_keywords()
 
-    # 1) 골드박스 (1차 수집 — 실패해도 키워드 검색은 계속 시도)
+    # 직전 deals.json — searchUpdatedAt 판단과 텔레그램 중복 발송 방지에 함께 쓴다.
+    previous = load_existing()
+    previous_search_updated_at = (
+        previous.get("searchUpdatedAt") if isinstance(previous, dict) else None
+    )
+    previous_ids = set()
+    if isinstance(previous, dict) and isinstance(previous.get("deals"), list):
+        for item in previous["deals"]:
+            if isinstance(item, dict) and str(item.get("id") or "").strip():
+                previous_ids.add(str(item.get("id")))
+
+    # 1) 골드박스 (매 실행 호출 — 실패해도 키워드 검색은 계속 시도)
     goldbox_deals, goldbox_ok = collect_goldbox(access_key, secret_key, sub_id, min_price)
 
-    # 2) 키워드 검색
+    # 2) 키워드 검색: 50분 이상 지났을 때만 호출, 아니면 캐시 재사용
     seen_ids = set(deal["id"] for deal in goldbox_deals)
-    keyword_queues = collect_keyword_deals(
-        access_key, secret_key, sub_id, min_price, keywords, seen_ids
-    )
+    run_search, _, elapsed = should_run_search(previous)
+    if run_search:
+        log("Search executed (%d keywords)" % len(keywords))
+        keyword_queues = collect_keyword_deals(
+            access_key, secret_key, sub_id, min_price, keywords, seen_ids
+        )
+        search_updated_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    else:
+        keyword_queues, _ = cached_search_deals(
+            previous, keywords, min_price, exclude_ids=seen_ids
+        )
+        cached_count = sum(len(queue) for queue in keyword_queues)
+        log("Search skipped (last run %dm ago); reused %d cached search deals"
+            % (int(elapsed // 60), cached_count))
+        search_updated_at = previous_search_updated_at
 
     # 3) 선정: 골드박스 먼저, 남은 슬롯은 키워드별 라운드로빈
     selected = list(goldbox_deals[:max_deals])
@@ -674,6 +786,7 @@ def main():
     output = {
         "mode": "live",
         "updated_at": datetime.now(KST).replace(microsecond=0).isoformat(),
+        "searchUpdatedAt": search_updated_at,
         "source": source,
         "sub_id": sub_id,
         "min_price": min_price,
@@ -681,19 +794,12 @@ def main():
         "deals": selected,
     }
 
-    # 직전 deals.json 에 있던 상품 ID (텔레그램 중복 발송 방지용) — 덮어쓰기 전에 읽는다.
-    previous = load_existing()
-    previous_ids = set()
-    if isinstance(previous, dict) and isinstance(previous.get("deals"), list):
-        for item in previous["deals"]:
-            if isinstance(item, dict) and str(item.get("id") or "").strip():
-                previous_ids.add(str(item.get("id")))
-
     write_json_atomic(DEALS_PATH, output)
     log("Updated data/deals.json with %d live deals "
         "(goldbox=%d, search=%d, source=%s, DEAL_MIN_PRICE=%d, DEAL_MAX_DEALS=%d)"
         % (len(selected), len(goldbox_deals[:max_deals]), search_added, source,
            min_price, max_deals))
+    log("searchUpdatedAt=%s" % search_updated_at)
 
     # 텔레그램 자동 알림 (실패해도 deals.json 갱신 결과에는 영향 없음)
     try:

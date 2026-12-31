@@ -32,7 +32,7 @@
 1. `.github/workflows/update-deals.yml` 이 **30분마다** (`*/30 * * * *`)와 수동 실행(`workflow_dispatch`)으로 돌아갑니다.
 2. `scripts/fetch_coupang_deals.py` 가 쿠팡파트너스 OpenAPI를 HMAC-SHA256 서명으로 호출합니다.
    - **골드박스** (`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/goldbox`) — 1차 수집, 항상 우선 포함
-   - **키워드 검색** (`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/search?keyword=…&limit=10&subId=…`) — 기본 키워드 8개(닭가슴살·밀키트·간식·라면·생수·에어프라이어·텀블러·가습기)를 0.5초 간격으로 호출. 실패한 키워드(429·5xx·타임아웃 등)는 로그만 남기고 건너뛰며, 골드박스 결과는 유지됩니다.
+   - **키워드 검색** (`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/search?keyword=…&limit=10&subId=…`) — 기본 키워드 8개(닭가슴살·밀키트·간식·라면·생수·에어프라이어·텀블러·가습기)를 0.5초 간격으로 호출. 실패한 키워드(429·5xx·타임아웃 등)는 로그만 남기고 건너뛰며, 골드박스 결과는 유지됩니다. **키워드 검색은 직전 `deals.json` 의 `searchUpdatedAt`(UTC ISO) 기준 50분 이상 지났을 때만 호출**하고(없거나 `FORCE_SEARCH=1` 이면 실행), 그 사이 실행(30분 크론)에서는 호출을 건너뛰고 직전 `source == "search"` 딜을 그대로 재사용합니다. 그래서 골드박스는 매 실행(30분), 키워드 검색은 1시간에 최대 1회(키워드 8개 → 최대 8회)만 호출됩니다.
 3. **5,000원 이상** 상품만 골라 `식품` / `주방가전` / `생활가전` / `기타` 로 분류합니다. `productId` 중복은 골드박스 우선으로 제거하고, 골드박스를 먼저 담은 뒤 남은 슬롯을 키워드별로 골고루(round-robin, 로켓배송 우선) 채워 **최대 60개**까지 구성합니다. API가 돌려준 **본인 제휴 링크(`productUrl`)** 그대로 `data/deals.json` 에 기록합니다 (`mode: "live"`, `updated_at` KST ISO). 정가·할인율은 API가 실제로 줄 때만 쓰고 지어내지 않습니다.
 4. `data/deals.json` 이 바뀌면 워크플로가 `github-actions[bot]` 이름으로 자동 커밋·push → GitHub Pages에 바로 반영됩니다.
 5. **API 키가 아직 없으면** 스크립트가 `API keys not configured; keeping existing deals.json` 을 출력하고 **exit 0** 으로 끝납니다. 기존 `deals.json`(샘플)이 그대로 유지됩니다.
@@ -45,6 +45,7 @@
 | `DEAL_MAX_DEALS` | `60` | 저장할 최대 상품 수 |
 | `DEAL_KEYWORDS` | 닭가슴살,밀키트,간식,라면,생수,에어프라이어,텀블러,가습기 | 키워드 검색어 (쉼표 구분) |
 | `SUB_ID` | `mealmaster_hotdeal` | 쿠팡파트너스 추적용 subId |
+| `FORCE_SEARCH` | (없음) | `1` 이면 직전 실행 시각과 무관하게 키워드 검색을 강제 실행 |
 | `TELEGRAM_BOT_TOKEN` | (없음) | 텔레그램 봇 토큰. `TELEGRAM_CHAT_ID` 와 둘 다 있을 때만 자동 발송 |
 | `TELEGRAM_CHAT_ID` | (없음) | 텔레그램 채널/채팅 ID (`-100...`). 비어 있으면 발송하지 않음 |
 
