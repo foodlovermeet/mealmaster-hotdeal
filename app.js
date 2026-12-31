@@ -95,13 +95,13 @@
     loaded: false,
     config: {
       telegramChannelUrl: '',
+      youtubeUrl: '',
       museUrl: '',
       influencerUrl: '',
       appUrl: ''
     }
   };
 
-  var deferredInstallPrompt = null;
   var lastFocused = null;
   var modalOpen = false;
 
@@ -574,27 +574,34 @@
     '</div>';
   }
 
+  function youtubeChannelHtml(url) {
+    if (url) {
+      return '<a class="channel-btn youtube" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span class="channel-icon" aria-hidden="true">📺</span>' +
+        '<span class="channel-label">식단선생 유튜브 채널 보기</span>' +
+        '<span class="channel-arrow" aria-hidden="true">→</span>' +
+      '</a>';
+    }
+    return '<div class="channel-btn youtube is-soon">' +
+      '<span class="channel-icon" aria-hidden="true">📺</span>' +
+      '<span class="channel-label">유튜브 채널 준비 중</span>' +
+      '<span class="soon-badge">준비 중</span>' +
+    '</div>';
+  }
+
   function notifyModalHtml() {
-    var canInstall = Boolean(deferredInstallPrompt);
     var telegram = state.config.telegramChannelUrl;
+    var youtube = state.config.youtubeUrl;
     var note = telegram
-      ? '텔레그램 채널을 누르면 새 핫딜 알림을 바로 받아 볼 수 있어요.'
-      : '텔레그램 자동 알림을 준비하고 있어요. 그동안은 홈 화면에 추가해 두시면 업데이트된 핫딜을 바로 확인할 수 있어요.';
+      ? '텔레그램 채널을 누르면 새 핫딜 알림을 바로 받고, 유튜브 채널에서 식단선생 영상도 만나 볼 수 있어요.'
+      : '텔레그램 자동 알림을 준비하고 있어요. 유튜브 채널에서 식단선생 영상은 바로 만나 볼 수 있어요.';
     return '' +
       '<h2 class="modal-title" id="modalTitle">🔔 알림받기</h2>' +
       '<p class="modal-sub">새 핫딜이 올라오면 가장 빠르게 받아 볼 수 있어요.</p>' +
       '<div class="channel-list">' +
         telegramChannelHtml(telegram) +
+        youtubeChannelHtml(youtube) +
       '</div>' +
-      '<div class="modal-section">' +
-        '<h3>📲 홈 화면에 추가 (PWA)</h3>' +
-        '<ul>' +
-          '<li><b>안드로이드 Chrome</b> · 오른쪽 위 ⋮ 메뉴 → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b></li>' +
-          '<li><b>아이폰 Safari</b> · 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b></li>' +
-          '<li><b>PC Chrome·Edge</b> · 주소창 오른쪽 <b>설치</b> 아이콘 클릭</li>' +
-        '</ul>' +
-      '</div>' +
-      '<button class="modal-btn" id="installBtn" type="button"' + (canInstall ? '' : ' hidden') + '>지금 홈 화면에 추가하기</button>' +
       '<p class="modal-note">' + note + '</p>';
   }
 
@@ -650,6 +657,7 @@
       .then(function (data) {
         if (!data || typeof data !== 'object') return;
         state.config.telegramChannelUrl = validHttpUrl(data.telegramChannelUrl);
+        state.config.youtubeUrl = validHttpUrl(data.youtubeUrl);
         state.config.museUrl = validHttpUrl(data.museUrl);
         state.config.influencerUrl = validHttpUrl(data.influencerUrl);
         state.config.appUrl = validHttpUrl(data.appUrl);
@@ -793,14 +801,6 @@
       }
       return;
     }
-    var installBtn = e.target.closest('#installBtn');
-    if (installBtn && deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      deferredInstallPrompt.userChoice.then(function () {
-        deferredInstallPrompt = null;
-        closeModal();
-      });
-    }
   });
 
   if (els.tabbar) {
@@ -878,14 +878,6 @@
   });
 
   els.retryBtn.addEventListener('click', loadDeals);
-
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-  });
-  window.addEventListener('appinstalled', function () {
-    deferredInstallPrompt = null;
-  });
 
   /* ---------- service worker (PWA) ---------- */
   if ('serviceWorker' in navigator) {
