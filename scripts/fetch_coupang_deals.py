@@ -13,6 +13,9 @@
        그대로 재사용(중복 제거·로켓배송 우선 정렬 유지)
 - 환경변수 COUPANG_ACCESS_KEY / COUPANG_SECRET_KEY 가 비어 있으면
   기존 deals.json 을 그대로 두고 exit 0 으로 안전하게 종료한다.
+- 30일 가격 추적: data/price_history.json 에 상품별 하루 1개 최저가 포인트를
+  최근 30일 보관(60일 미관측 상품 자동 정리)하고, 실제 관측 기록에서만
+  prevPrice · priceDropPct · isLowest30d 를 계산해 deals.json·텔레그램에 반영한다.
 
 환경변수 (선택):
   DEAL_MIN_PRICE   최소 가격 필터 (원, 기본 5000)
@@ -40,6 +43,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 API_HOST = "https://api-gateway.coupang.com"
 GOLDBOX_PATH = "/v2/providers/affiliate_open_api/apis/openapi/v1/products/goldbox"
@@ -49,6 +53,14 @@ KST = timezone(timedelta(hours=9))
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEALS_PATH = os.path.join(REPO_ROOT, "data", "deals.json")
 SENT_TELEGRAM_PATH = os.path.join(REPO_ROOT, "data", "sent_telegram.json")
+PRICE_HISTORY_PATH = Path(REPO_ROOT) / "data" / "price_history.json"
+
+# 30일 가격 추적: 하루 1개 최저가 포인트만 보관, 30일 지난 포인트·60일 미관측 상품은 정리
+PRICE_HISTORY_DAYS = 30
+PRICE_HISTORY_RETENTION_DAYS = 60
+PRICE_DROP_MIN_PCT = 3
+PRICE_DROP_MIN_AMOUNT = 1000
+PRICE_DROP_FIELDS = ("prevPrice", "priceDropPct", "isLowest30d")
 
 TELEGRAM_API_BASE = "https://api.telegram.org"
 TELEGRAM_MAX_PER_RUN = 5
@@ -392,6 +404,201 @@ def parse_utc_timestamp(value):
     return parsed.astimezone(timezone.utc)
 
 
+def _utc_now(now=None):
+    """now(없으면 현재)를 timezone-aware UTC datetime 으로 정규화."""
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    return now.astimezone(timezone.utc)
+
+
+def _parse_point_date(value):
+    """'YYYY-MM-DD' → date. 실패 시 None."""
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def sanitize_price_history(raw_products, today=None):
+    """가격 히스토리 products 를 30일 내 포인트만 남기도록 정리.
+
+    - 각 상품: {"lastPrice": int, "lastSeen": ISO-8601 UTC, "points": [[YYYY-MM-DD, price], ...]}
+    - 하루 1개(그날 최저가)만 남기고 날짜 오름차순 정렬
+    - 오늘 기준 30일을 넘긴 포인트는 제거
+    """
+    today = today or _utc_now().date()
+    cutoff = today - timedelta(days=PRICE_HISTORY_DAYS)
+    cleaned = {}
+    if not isinstance(raw_products, dict):
+        return cleaned
+    for pid, entry in raw_products.items():
+        if not isinstance(entry, dict):
+            continue
+        by_day = {}
+        for point in entry.get("points") or []:
+            if not isinstance(point, (list, tuple)) or len(point) < 2:
+                continue
+            day = _parse_point_date(point[0])
+            price = to_int(point[1])
+            if day is None or price <= 0 or day < cutoff:
+                continue
+            key = day.isoformat()
+            if key not in by_day or price < by_day[key]:
+                by_day[key] = price
+        points = [[key, by_day[key]] for key in sorted(by_day)]
+        last_price = to_int(entry.get("lastPrice"))
+        if last_price <= 0 and points:
+            last_price = points[-1][1]
+        last_seen = entry.get("lastSeen")
+        cleaned[str(pid)] = {
+            "lastPrice": last_price,
+            "lastSeen": str(last_seen).strip() if isinstance(last_seen, str) else "",
+            "points": points,
+        }
+    return cleaned
+
+
+def load_price_history(path=None, today=None):
+    """data/price_history.json → products 딕셔너리(30일 지난 포인트 정리됨)."""
+    path = path or PRICE_HISTORY_PATH
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    products = data.get("products") if isinstance(data, dict) else None
+    return sanitize_price_history(products, today=today)
+
+
+def save_price_history(products, path=None, now=None):
+    """가격 히스토리 저장(원자적 쓰기 · 상품당 한 줄로 압축해 초경량 유지)."""
+    path = os.fspath(path or PRICE_HISTORY_PATH)
+    now = _utc_now(now)
+    directory = os.path.dirname(path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    lines = [
+        "{",
+        '  "version": 1,',
+        '  "updated_at": %s,' % json.dumps(now.replace(microsecond=0).isoformat()),
+        '  "window_days": %d,' % PRICE_HISTORY_DAYS,
+        '  "count": %d,' % len(products),
+        '  "products": {',
+    ]
+    items = list(products.items())
+    for index, (pid, entry) in enumerate(items):
+        body = {
+            "lastPrice": to_int(entry.get("lastPrice")),
+            "lastSeen": str(entry.get("lastSeen") or ""),
+            "points": [[str(day), to_int(price)] for day, price in (entry.get("points") or [])],
+        }
+        line = "    %s: %s" % (
+            json.dumps(str(pid)),
+            json.dumps(body, ensure_ascii=False, separators=(",", ":")),
+        )
+        lines.append(line + ("," if index < len(items) - 1 else ""))
+    lines.append("  }")
+    lines.append("}")
+    temp_path = path + ".tmp"
+    with open(temp_path, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+    os.replace(temp_path, path)
+
+
+def prune_price_history(products, now=None):
+    """최근 60일 넘게 관측되지 않은 상품 항목을 제거."""
+    now = _utc_now(now)
+    cutoff = now - timedelta(days=PRICE_HISTORY_RETENTION_DAYS)
+    kept = {}
+    for pid, entry in products.items():
+        seen = parse_utc_timestamp(entry.get("lastSeen"))
+        if seen is None or seen < cutoff:
+            continue
+        kept[str(pid)] = entry
+    return kept
+
+
+def apply_price_history(deals, history, now=None):
+    """딜 목록에 30일 가격 히스토리를 반영하고 갱신된 history 를 돌려준다.
+
+    - deals 의 prevPrice / priceDropPct / isLowest30d 는 매번 지우고 실제 관측
+      기록만으로 다시 계산한다(캐시 재사용 딜에 남은 옛 배지 제거).
+    - 관측일이 2일 이상이거나 직전 lastPrice 와 현재가가 다를 때,
+      ref_price(30일 최고가, lastPrice 포함) > price 이면 하락률을 계산해
+      drop_pct >= 3% 또는 차액 >= 1,000원일 때만 prevPrice · priceDropPct 기록.
+    - 30일 내 관측 중 max_price > price 이고 price <= min_price 이면 isLowest30d.
+    - 오늘 관측가를 하루 1개 최저가 포인트로 기록하고 30일 지난 포인트,
+      60일 미관측 상품을 정리한다.
+    """
+    now = _utc_now(now)
+    today = now.date()
+    today_key = today.isoformat()
+    now_iso = now.replace(microsecond=0).isoformat()
+    cutoff_day = today - timedelta(days=PRICE_HISTORY_DAYS)
+    cutoff_dt = now - timedelta(days=PRICE_HISTORY_DAYS)
+
+    products = prune_price_history(sanitize_price_history(history, today=today), now=now)
+
+    for deal in deals:
+        if not isinstance(deal, dict):
+            continue
+        for key in PRICE_DROP_FIELDS:
+            deal.pop(key, None)
+
+        pid = str(deal.get("id") or "").strip()
+        price = to_int(deal.get("price"))
+        if not pid or price <= 0:
+            continue
+
+        entry = products.get(pid) or {}
+        points = entry.get("points") or []
+        last_price = to_int(entry.get("lastPrice"))
+        last_seen = parse_utc_timestamp(entry.get("lastSeen"))
+        recent_last = (
+            last_price > 0 and last_seen is not None and last_seen >= cutoff_dt
+        )
+
+        days = set(day for day, _ in points)
+        prices = [value for _, value in points]
+        if recent_last:
+            prices.append(last_price)
+            days.add(last_seen.date().isoformat())
+
+        if prices:
+            max_price = max(prices)
+            min_price = min(prices)
+            multi_day = len(days) >= 2
+            price_changed = recent_last and last_price != price
+            if (multi_day or price_changed) and max_price > price:
+                drop_pct = int(round((max_price - price) * 100.0 / max_price))
+                if (drop_pct >= PRICE_DROP_MIN_PCT
+                        or (max_price - price) >= PRICE_DROP_MIN_AMOUNT):
+                    deal["prevPrice"] = max_price
+                    deal["priceDropPct"] = drop_pct
+            if max_price > price and price <= min_price:
+                deal["isLowest30d"] = True
+
+        # 오늘 포인트: 하루 1개 최저가만 저장
+        updated = dict((day, value) for day, value in points)
+        if today_key in updated:
+            updated[today_key] = min(updated[today_key], price)
+        else:
+            updated[today_key] = price
+        new_points = [
+            [day, updated[day]]
+            for day in sorted(updated)
+            if _parse_point_date(day) is not None and _parse_point_date(day) >= cutoff_day
+        ]
+        products[pid] = {
+            "lastPrice": price,
+            "lastSeen": now_iso,
+            "points": new_points,
+        }
+
+    return prune_price_history(products, now=now)
+
+
 def force_search_env():
     """FORCE_SEARCH=1(또는 true/yes/on) 이면 True."""
     raw = os.environ.get("FORCE_SEARCH", "").strip().lower()
@@ -594,12 +801,26 @@ def build_telegram_caption(deal):
     if tags:
         header += " · " + " · ".join(tags)
 
-    lines = ["<b>%s</b>" % html.escape(header)]
+    # 진짜 30일 가격 기록에서 나온 하락 정보만 표시한다 (지어낸 할인 금지)
+    drop_pct = to_int(deal.get("priceDropPct"))
+    prev_price = to_int(deal.get("prevPrice"))
+    lines = []
+    if deal.get("isLowest30d"):
+        lowest = "📉 <b>30일 최저가!"
+        if drop_pct > 0:
+            lowest += " (-%d%%)" % drop_pct
+        lines.append(lowest + "</b>")
+    elif drop_pct > 0:
+        lines.append("📉 <b>이전가 대비 -%d%% 하락!</b>" % drop_pct)
+    lines.append("<b>%s</b>" % html.escape(header))
     if url.startswith("http"):
         lines.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), html.escape(title)))
     else:
         lines.append(html.escape(title))
-    lines.append("💰 <b>%s</b>" % "{:,}원".format(price))
+    price_line = "💰 <b>%s</b>" % "{:,}원".format(price)
+    if prev_price > price:
+        price_line += " <s>%s</s>" % "{:,}원".format(prev_price)
+    lines.append(price_line)
     lines.append("<i>%s</i>" % html.escape(DISCLOSURE_LINE))
 
     caption = "\n".join(lines)
@@ -783,6 +1004,13 @@ def main():
     else:
         source = "coupang_partners_search"
 
+    # 4) 30일 가격 히스토리 반영 (실제 관측 기록 기반 하락률·30일 최저가 배지)
+    history = None
+    try:
+        history = apply_price_history(selected, load_price_history())
+    except Exception as exc:  # noqa: BLE001
+        log("Price history skipped after error: %s" % exc)
+
     output = {
         "mode": "live",
         "updated_at": datetime.now(KST).replace(microsecond=0).isoformat(),
@@ -800,6 +1028,14 @@ def main():
         % (len(selected), len(goldbox_deals[:max_deals]), search_added, source,
            min_price, max_deals))
     log("searchUpdatedAt=%s" % search_updated_at)
+
+    if history is not None:
+        try:
+            save_price_history(history)
+            log("Updated data/price_history.json (%d products, window=%d days)"
+                % (len(history), PRICE_HISTORY_DAYS))
+        except OSError as exc:
+            log("Could not save price history: %s" % exc)
 
     # 텔레그램 자동 알림 (실패해도 deals.json 갱신 결과에는 영향 없음)
     try:

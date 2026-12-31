@@ -11,6 +11,7 @@
   --price-red: #e02424;
   --blue: #2b6bff;
   --fresh: #0e9f5a;
+  --drop: #0a8754;
   --ink: #1b1d21;
   --sub: #6b7079;
   --sub-light: #a39a94;
@@ -326,6 +327,21 @@ img { display: block; max-width: 100%; }
 }
 .hero-price-box.no-discount { padding-left: 8px; }
 
+.hero-lowest {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .95);
+  color: var(--drop);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
 .hero-discount {
   display: inline-flex;
   align-items: center;
@@ -340,6 +356,7 @@ img { display: block; max-width: 100%; }
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+.hero-discount.is-drop { background: var(--drop); }
 
 .hero-price {
   font-size: 13.5px;
@@ -685,6 +702,7 @@ img { display: block; max-width: 100%; }
 .badge-fresh { background: var(--fresh); }
 .badge-urgent { background: var(--red); }
 .badge-new { background: var(--coral); }
+.badge-lowest { background: var(--drop); }
 
 .deal-body {
   display: flex;
@@ -727,6 +745,7 @@ img { display: block; max-width: 100%; }
   line-height: 1.4;
   letter-spacing: -0.01em;
 }
+.deal-discount.is-drop { background: var(--drop); }
 .deal-price {
   font-size: 16.5px;
   font-weight: 900;

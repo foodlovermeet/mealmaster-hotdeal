@@ -6,7 +6,9 @@
 확인 항목: 5,000원 필터 · 중복 제거(골드박스 우선) · 로켓배송 우선 ·
           키워드별 round-robin · 최대 60개 · 부분 실패(429 등) 방어 ·
           옛 워크플로 env(MIN_PRICE/MAX_DEALS) 무시 · 부분 실패 시 골드박스 보존 ·
-          텔레그램 자동 알림(환경변수 가드·신규 딜만·최대 5개·실패 방어·캡션)
+          텔레그램 자동 알림(환경변수 가드·신규 딜만·최대 5개·실패 방어·캡션) ·
+          30일 가격 히스토리 시드·30일/60일 정리·동일 가격(하락 없음)·
+          실제 하락(prevPrice/priceDropPct/isLowest30d)·하락 배지 캡션
 """
 
 import contextlib
@@ -57,6 +59,8 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.deals_path = os.path.join(self.tmpdir, "deals.json")
         self.mod.DEALS_PATH = self.deals_path
         self.mod.SENT_TELEGRAM_PATH = os.path.join(self.tmpdir, "sent_telegram.json")
+        self.history_path = os.path.join(self.tmpdir, "price_history.json")
+        self.mod.PRICE_HISTORY_PATH = self.mod.Path(self.history_path) if hasattr(self.mod, "Path") else self.history_path
         self.telegram_calls = []
         self.telegram_handler = lambda token, method, payload: {"ok": True}
         self.sleeps = []
@@ -654,6 +658,278 @@ class FetchCoupangDealsTest(unittest.TestCase):
         long_deal = dict(deal, title="가" * 500)
         long_caption = self.mod.build_telegram_caption(long_deal)
         self.assertLessEqual(len(long_caption), self.mod.TELEGRAM_CAPTION_LIMIT)
+
+    # ---- 30일 가격 히스토리 ----
+    def utc_day(self, days_ago=0):
+        return (self.now_utc() - timedelta(days=days_ago)).date().isoformat()
+
+    def history_entry(self, observations):
+        """observations: [(offset_days, price), ...] → 상품 히스토리 항목.
+
+        offset_days 는 음수(-1 = 어제, -61 = 61일 전) 또는 0(오늘).
+        """
+        points = [[self.utc_day(-days), p] for days, p in observations]
+        last_days, last_price = observations[-1]
+        seen = self.now_utc() - timedelta(days=-last_days)
+        if last_days == 0:
+            seen = seen - timedelta(minutes=30)
+        return {
+            "lastPrice": last_price,
+            "lastSeen": seen.isoformat(timespec="seconds"),
+            "points": points,
+        }
+
+    def write_history(self, products):
+        with open(self.history_path, "w", encoding="utf-8") as handle:
+            json.dump({"version": 1, "products": products}, handle, ensure_ascii=False)
+
+    def read_history(self):
+        with open(self.history_path, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def test_price_history_seeded_on_first_run(self):
+        goldbox = goldbox_payload([
+            product("G1", "골드박스 1", 9000),
+            product("G2", "골드박스 2", 12000),
+        ])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        history = self.read_history()
+        self.assertEqual(history["version"], 1)
+        self.assertEqual(history["window_days"], 30)
+        self.assertEqual(history["count"], 2)
+        self.assertEqual(set(history["products"]), {"G1", "G2"})
+        today = self.utc_day(0)
+        for pid, price in (("G1", 9000), ("G2", 12000)):
+            entry = history["products"][pid]
+            self.assertEqual(entry["lastPrice"], price)
+            self.assertEqual(entry["points"], [[today, price]])
+            seen = self.mod.parse_utc_timestamp(entry["lastSeen"])
+            self.assertIsNotNone(seen)
+            self.assertLess(abs((self.now_utc() - seen).total_seconds()), 60)
+        # 첫 관측(시드)에는 하락 데이터가 없다
+        for deal in data["deals"]:
+            self.assertNotIn("prevPrice", deal)
+            self.assertNotIn("priceDropPct", deal)
+            self.assertNotIn("isLowest30d", deal)
+
+    def test_price_history_prunes_points_older_than_30_days(self):
+        self.write_history({
+            "G1": self.history_entry([(-35, 12000), (-31, 11000), (-30, 10000), (-1, 9500)]),
+        })
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 9000)])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        entry = self.read_history()["products"]["G1"]
+        self.assertEqual(entry["points"], [
+            [self.utc_day(30), 10000],
+            [self.utc_day(1), 9500],
+            [self.utc_day(0), 9000],
+        ])
+        deal = data["deals"][0]
+        # 30일 밖 12,000원은 기준가에서 제외 → 30일 최고가 10,000원 기준 10% 하락
+        self.assertEqual(deal["prevPrice"], 10000)
+        self.assertEqual(deal["priceDropPct"], 10)
+        self.assertTrue(deal["isLowest30d"])
+
+    def test_price_history_prunes_products_unseen_60_days(self):
+        self.write_history({
+            "G1": self.history_entry([(-1, 10000)]),
+            "G-OLD": self.history_entry([(-61, 8000)]),
+            "G-RECENT": self.history_entry([(-10, 7000)]),
+        })
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 9000)])
+        code, _, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        products = self.read_history()["products"]
+        self.assertIn("G1", products)
+        self.assertIn("G-RECENT", products)
+        self.assertNotIn("G-OLD", products)
+
+    def test_no_drop_for_same_price(self):
+        self.write_history({"G1": self.history_entry([(-1, 8900)])})
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 8900)])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        deal = data["deals"][0]
+        for key in ("prevPrice", "priceDropPct", "isLowest30d"):
+            self.assertNotIn(key, deal)
+        entry = self.read_history()["products"]["G1"]
+        self.assertEqual(entry["points"], [[self.utc_day(1), 8900], [self.utc_day(0), 8900]])
+        self.assertEqual(entry["lastPrice"], 8900)
+
+    def test_real_drop_sets_prev_price_drop_pct_and_lowest30d(self):
+        self.write_history({
+            "G1": self.history_entry([(-3, 12000), (-2, 9500), (-1, 9000)]),
+        })
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 8000)])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        deal = data["deals"][0]
+        self.assertEqual(deal["prevPrice"], 12000)
+        self.assertEqual(deal["priceDropPct"], 33)
+        self.assertTrue(deal["isLowest30d"])
+
+    def test_same_day_price_change_counts_as_drop(self):
+        self.write_history({"G1": self.history_entry([(0, 10000)])})
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 9000)])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        deal = data["deals"][0]
+        self.assertEqual(deal["prevPrice"], 10000)
+        self.assertEqual(deal["priceDropPct"], 10)
+        self.assertTrue(deal["isLowest30d"])
+        # 하루 1개 최저가만 저장 → 오늘 포인트가 9,000원으로 내려감
+        self.assertEqual(
+            self.read_history()["products"]["G1"]["points"],
+            [[self.utc_day(0), 9000]],
+        )
+
+    def test_small_drop_has_no_drop_fields_but_is_lowest30d(self):
+        self.write_history({"G1": self.history_entry([(-1, 10000)])})
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 9800)])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        deal = data["deals"][0]
+        self.assertNotIn("prevPrice", deal)
+        self.assertNotIn("priceDropPct", deal)
+        self.assertTrue(deal["isLowest30d"])
+
+    def test_drop_of_1000_won_qualifies_even_below_3_percent(self):
+        # 40,000 → 39,000: 2.5% → 반올림 2%지만 차액 1,000원이라 기록
+        self.write_history({"G1": self.history_entry([(-1, 40000)])})
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 39000)])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        deal = data["deals"][0]
+        self.assertEqual(deal["prevPrice"], 40000)
+        self.assertEqual(deal["priceDropPct"], 2)
+        self.assertTrue(deal["isLowest30d"])
+
+    def test_drop_without_new_30day_low(self):
+        self.write_history({"G1": self.history_entry([(-2, 8000), (-1, 9000)])})
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 8500)])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        deal = data["deals"][0]
+        self.assertEqual(deal["prevPrice"], 9000)
+        self.assertEqual(deal["priceDropPct"], 6)
+        self.assertNotIn("isLowest30d", deal)
+
+    def test_price_above_30day_high_has_no_badges(self):
+        self.write_history({"G1": self.history_entry([(-2, 8000), (-1, 9000)])})
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 9500)])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        deal = data["deals"][0]
+        for key in ("prevPrice", "priceDropPct", "isLowest30d"):
+            self.assertNotIn(key, deal)
+
+    def test_price_older_than_30_days_is_not_used(self):
+        self.write_history({"G1": self.history_entry([(-40, 20000)])})
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 9000)])
+        code, data, _ = self.run_main(goldbox, {})
+        self.assertEqual(code, 0)
+        deal = data["deals"][0]
+        for key in ("prevPrice", "priceDropPct", "isLowest30d"):
+            self.assertNotIn(key, deal)
+
+    def test_cached_search_deal_stale_badges_are_cleared(self):
+        stale = self.search_deal("S1", "k1", price=8000)
+        stale["prevPrice"] = 12000
+        stale["priceDropPct"] = 33
+        stale["isLowest30d"] = True
+        self.write_previous([stale], search_updated_at=self.iso_ago(15))
+        goldbox = goldbox_payload([product("G1", "골드박스 신규", 9000)])
+        code, data, calls = self.run_main(goldbox, {}, {"DEAL_KEYWORDS": "k1"})
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])
+        by_id = {d["id"]: d for d in data["deals"]}
+        for key in ("prevPrice", "priceDropPct", "isLowest30d"):
+            self.assertNotIn(key, by_id["S1"])
+
+    def test_apply_price_history_keeps_daily_minimum(self):
+        t1 = datetime(2026, 12, 31, 1, 0, tzinfo=timezone.utc)
+        hist = self.mod.apply_price_history([{"id": "1", "price": 9000}], {}, now=t1)
+        self.assertEqual(hist["1"]["points"], [["2026-12-31", 9000]])
+        deal2 = {"id": "1", "price": 8500}
+        hist = self.mod.apply_price_history([deal2], hist, now=t1 + timedelta(hours=2))
+        self.assertEqual(hist["1"]["points"], [["2026-12-31", 8500]])
+        self.assertEqual(hist["1"]["lastPrice"], 8500)
+        self.assertEqual(deal2["prevPrice"], 9000)
+        self.assertEqual(deal2["priceDropPct"], 6)
+        self.assertTrue(deal2["isLowest30d"])
+        deal3 = {"id": "1", "price": 8700}
+        hist = self.mod.apply_price_history([deal3], hist, now=t1 + timedelta(hours=4))
+        self.assertEqual(hist["1"]["points"], [["2026-12-31", 8500]])
+        self.assertEqual(hist["1"]["lastPrice"], 8700)
+        self.assertNotIn("prevPrice", deal3)
+        self.assertNotIn("isLowest30d", deal3)
+
+    def test_price_history_file_is_not_created_when_no_deals(self):
+        goldbox = RuntimeError("Coupang API HTTP 500")
+        search = {"k1": RuntimeError("Coupang API HTTP 500")}
+        code, _, _ = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "k1"})
+        self.assertEqual(code, 1)
+        self.assertFalse(os.path.exists(self.history_path))
+
+    # ---- 텔레그램 캡션: 30일 가격 기록 기반 하락 배지 ----
+    def base_telegram_deal(self, **extra):
+        deal = {
+            "id": "1",
+            "title": "펑크린 <배수구> 세정제",
+            "price": 8000,
+            "url": "https://link.coupang.com/re/AFFSDP?pageKey=1",
+            "image": "https://img.example.com/1.jpg",
+            "badge": "골드박스",
+            "rocket": True,
+        }
+        deal.update(extra)
+        return deal
+
+    def test_telegram_caption_lowest30d_first_line(self):
+        caption = self.mod.build_telegram_caption(
+            self.base_telegram_deal(prevPrice=10000, priceDropPct=20, isLowest30d=True)
+        )
+        lines = caption.split("\n")
+        self.assertEqual(lines[0], "📉 <b>30일 최저가! (-20%)</b>")
+        self.assertIn("<s>10,000원</s>", caption)
+        self.assertIn("8,000원", caption)
+
+    def test_telegram_caption_drop_only_first_line(self):
+        caption = self.mod.build_telegram_caption(
+            self.base_telegram_deal(prevPrice=10000, priceDropPct=15)
+        )
+        lines = caption.split("\n")
+        self.assertEqual(lines[0], "📉 <b>이전가 대비 -15% 하락!</b>")
+        self.assertIn("<s>10,000원</s>", caption)
+
+    def test_telegram_caption_lowest30d_without_drop_pct(self):
+        caption = self.mod.build_telegram_caption(
+            self.base_telegram_deal(price=9800, isLowest30d=True)
+        )
+        lines = caption.split("\n")
+        self.assertEqual(lines[0], "📉 <b>30일 최저가!</b>")
+        self.assertNotIn("<s>", caption)
+
+    def test_telegram_caption_without_drop_data_has_no_drop_line(self):
+        caption = self.mod.build_telegram_caption(self.base_telegram_deal())
+        lines = caption.split("\n")
+        self.assertTrue(lines[0].startswith("<b>🔥 식단선생 핫딜"))
+        self.assertNotIn("📉", caption)
+        self.assertNotIn("<s>", caption)
+
+    def test_telegram_integration_includes_drop_badge(self):
+        self.write_history({"G1": self.history_entry([(-2, 12000), (-1, 10000)])})
+        self.write_previous_deals([])
+        goldbox = goldbox_payload([product("G1", "골드박스 1", 8000)])
+        code, data, _ = self.run_main(goldbox, {}, self.telegram_env())
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.telegram_calls), 1)
+        caption = self.telegram_calls[0]["payload"]["caption"]
+        self.assertTrue(caption.startswith("📉 <b>30일 최저가! (-33%)</b>\n"))
+        self.assertIn("<s>12,000원</s>", caption)
+        self.assertTrue(data["deals"][0]["isLowest30d"])
 
     def test_telegram_api_call_posts_json_and_checks_ok(self):
         captured = {}

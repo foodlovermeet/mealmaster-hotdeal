@@ -242,6 +242,21 @@
       if (discount > 100) discount = 100;
     }
 
+    /* 30일 가격 추적(실제 관측 기록) 기반 필드 — 기록이 없으면 아무것도 만들지 않는다 */
+    var prevPrice = Math.round(toNumber(raw.prevPrice != null ? raw.prevPrice : raw.prev_price));
+    var priceDropPct = Math.round(toNumber(raw.priceDropPct != null ? raw.priceDropPct : raw.price_drop_pct));
+    if (!prevPrice || prevPrice <= price) {
+      prevPrice = 0;
+      priceDropPct = 0;
+    } else {
+      if (!priceDropPct || priceDropPct <= 0) {
+        priceDropPct = Math.round(((prevPrice - price) / prevPrice) * 100);
+      }
+      if (priceDropPct < 1) priceDropPct = 1;
+      if (priceDropPct > 99) priceDropPct = 99;
+    }
+    var isLowest30d = Boolean(raw.isLowest30d != null ? raw.isLowest30d : raw.is_lowest_30d);
+
     var categories = ['식품', '주방가전', '생활가전', '로켓프레시', '기타'];
     var category = categories.indexOf(raw.category) !== -1 ? raw.category : '기타';
 
@@ -252,6 +267,9 @@
       price: price,
       original: original,
       discount: discount,
+      prevPrice: prevPrice,
+      priceDropPct: priceDropPct,
+      isLowest30d: isLowest30d,
       category: category,
       rocket: Boolean(raw.rocket != null ? raw.rocket : raw.isRocket),
       rocketFresh: Boolean(raw.rocket_fresh != null ? raw.rocket_fresh : raw.rocketFresh),
@@ -308,14 +326,39 @@
         : '');
   }
 
+  /* 가격 표시용: 실제 원가(original) 또는 30일 최고가 대비 하락(prevPrice) 중
+     실제로 기록된 더 높은 기준가를 쓴다. 기록이 없으면 할인 표시를 만들지 않는다. */
+  function dealPriceDisplay(deal) {
+    var dropRef = deal.prevPrice > deal.price ? deal.prevPrice : 0;
+    var origRef = deal.original > deal.price ? deal.original : 0;
+    if (dropRef && deal.priceDropPct > 0 && dropRef >= origRef) {
+      return { pct: deal.priceDropPct, ref: dropRef, drop: true };
+    }
+    if (origRef && deal.discount > 0) {
+      return { pct: deal.discount, ref: origRef, drop: false };
+    }
+    return { pct: 0, ref: 0, drop: false };
+  }
+
+  function pctBadgeText(pd) {
+    if (!pd || pd.pct <= 0) return '';
+    return (pd.drop ? '-' : '') + pd.pct + '%';
+  }
+
+  function lowestBadgeHtml() {
+    return '<span class="badge badge-lowest">📉 30일 최저가</span>';
+  }
+
   function cardHtml(deal) {
     var badges = [];
+    if (deal.isLowest30d) badges.push(lowestBadgeHtml());
     if (deal.rocket) badges.push('<span class="badge badge-rocket">로켓배송</span>');
     if (deal.rocketFresh) badges.push('<span class="badge badge-fresh">프레시</span>');
     if (deal.badge === '마감임박') badges.push('<span class="badge badge-urgent">마감임박</span>');
     if (deal.isNew) badges.push('<span class="badge badge-new">NEW</span>');
 
-    var discounted = deal.original > deal.price && deal.discount > 0;
+    var pd = dealPriceDisplay(deal);
+    var pctText = pctBadgeText(pd);
 
     return '<article class="deal-card">' +
       '<a class="deal-link" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' 쿠팡에서 보기">' +
@@ -327,9 +370,9 @@
         '<div class="deal-body">' +
           '<h3 class="deal-title">' + esc(deal.title) + '</h3>' +
           '<div class="deal-price-row">' +
-            (discounted ? '<span class="deal-discount">' + deal.discount + '%</span>' : '') +
+            (pctText ? '<span class="deal-discount' + (pd.drop ? ' is-drop' : '') + '">' + pctText + '</span>' : '') +
             '<span class="deal-price">' + esc(formatPrice(deal.price)) + '</span>' +
-            (discounted ? '<span class="deal-original">' + esc(formatPrice(deal.original)) + '</span>' : '') +
+            (pd.ref > 0 ? '<span class="deal-original' + (pd.drop ? ' is-prev' : '') + '">' + esc(formatPrice(pd.ref)) + '</span>' : '') +
           '</div>' +
           '<span class="deal-cta">보러가기 <span aria-hidden="true">›</span></span>' +
         '</div>' +
@@ -486,17 +529,22 @@
 
   function heroRowHtml(row) {
     var deal = row.deal;
-    var discounted = deal.original > deal.price && deal.discount > 0;
+    var pd = dealPriceDisplay(deal);
+    var pctText = pctBadgeText(pd);
+    var discounted = pd.pct > 0;
     return '<a class="hero-row ' + row.tier.key + '" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(row.tier.label) + ' · ' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' 쿠팡에서 보기">' +
         '<span class="hero-tier" aria-hidden="true">' + esc(row.tier.icon) + '</span>' +
         '<span class="hero-row-info">' +
-          '<span class="hero-row-title">' + esc(deal.title) + '</span>' +
+          '<span class="hero-row-title">' +
+            (deal.isLowest30d ? '<span class="hero-lowest">📉 30일 최저가</span>' : '') +
+            esc(deal.title) +
+          '</span>' +
           '<span class="hero-price-row">' +
             '<span class="hero-price-box' + (discounted ? '' : ' no-discount') + '">' +
-              (discounted ? '<span class="hero-discount">' + deal.discount + '%</span>' : '') +
+              (discounted ? '<span class="hero-discount' + (pd.drop ? ' is-drop' : '') + '">' + pctText + '</span>' : '') +
               '<span class="hero-price">' + esc(formatPrice(deal.price)) + '</span>' +
             '</span>' +
-            (discounted ? '<span class="hero-original">' + esc(formatPrice(deal.original)) + '</span>' : '') +
+            (pd.ref > 0 ? '<span class="hero-original' + (pd.drop ? ' is-prev' : '') + '">' + esc(formatPrice(pd.ref)) + '</span>' : '') +
           '</span>' +
         '</span>' +
         '<span class="hero-row-media">' + mediaHtml(deal, true) + '</span>' +

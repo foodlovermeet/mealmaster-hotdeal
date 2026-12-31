@@ -19,6 +19,7 @@
 ├── sw.js                            # 서비스 워커 (오프라인 셸 + deals.json 최신 우선)
 ├── icons/                           # PWA 아이콘 (192·512·maskable·apple-touch)
 ├── data/deals.json                  # 핫딜 데이터 (mode: sample → live)
+├── data/price_history.json          # 상품별 30일 가격 추적 기록 (하루 1개 최저가 포인트)
 ├── data/config.json                 # 알림 채널·추천상품 링크 설정 (텔레그램·뮤즈)
 ├── data/sent_telegram.json          # 텔레그램 알림 발송 기록 (TELEGRAM_* 설정 시 자동 생성)
 ├── scripts/fetch_coupang_deals.py   # 쿠팡파트너스 OpenAPI 수집 스크립트 (표준 라이브러리만)
@@ -34,8 +35,9 @@
    - **골드박스** (`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/goldbox`) — 1차 수집, 항상 우선 포함
    - **키워드 검색** (`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/search?keyword=…&limit=10&subId=…`) — 기본 키워드 8개(닭가슴살·밀키트·간식·라면·생수·에어프라이어·텀블러·가습기)를 0.5초 간격으로 호출. 실패한 키워드(429·5xx·타임아웃 등)는 로그만 남기고 건너뛰며, 골드박스 결과는 유지됩니다. **키워드 검색은 직전 `deals.json` 의 `searchUpdatedAt`(UTC ISO) 기준 50분 이상 지났을 때만 호출**하고(없거나 `FORCE_SEARCH=1` 이면 실행), 그 사이 실행(30분 크론)에서는 호출을 건너뛰고 직전 `source == "search"` 딜을 그대로 재사용합니다. 그래서 골드박스는 매 실행(30분), 키워드 검색은 1시간에 최대 1회(키워드 8개 → 최대 8회)만 호출됩니다.
 3. **5,000원 이상** 상품만 골라 `식품` / `주방가전` / `생활가전` / `기타` 로 분류합니다. `productId` 중복은 골드박스 우선으로 제거하고, 골드박스를 먼저 담은 뒤 남은 슬롯을 키워드별로 골고루(round-robin, 로켓배송 우선) 채워 **최대 60개**까지 구성합니다. API가 돌려준 **본인 제휴 링크(`productUrl`)** 그대로 `data/deals.json` 에 기록합니다 (`mode: "live"`, `updated_at` KST ISO). 정가·할인율은 API가 실제로 줄 때만 쓰고 지어내지 않습니다.
-4. `data/deals.json` 이 바뀌면 워크플로가 `github-actions[bot]` 이름으로 자동 커밋·push → GitHub Pages에 바로 반영됩니다.
-5. **API 키가 아직 없으면** 스크립트가 `API keys not configured; keeping existing deals.json` 을 출력하고 **exit 0** 으로 끝납니다. 기존 `deals.json`(샘플)이 그대로 유지됩니다.
+4. `scripts/fetch_coupang_deals.py` 는 실행할 때마다 `data/price_history.json` 에 상품별 오늘 관측가를 **하루 1개 최저가 포인트**로 기록하고(최근 30일만 보관, 60일 넘게 안 보인 상품 항목은 자동 삭제), 그 실제 기록만으로 딜의 `prevPrice` · `priceDropPct` · `isLowest30d` 를 계산해 넣습니다. 자세한 기준은 아래 **30일 가격 추적·하락 배지**를 보세요.
+5. `data/deals.json` 또는 `data/price_history.json` 이 바뀌면 워크플로가 `git add data/deals.json data/price_history.json` 으로 두 파일을 함께 `github-actions[bot]` 이름으로 자동 커밋·push → GitHub Pages에 바로 반영됩니다.
+6. **API 키가 아직 없으면** 스크립트가 `API keys not configured; keeping existing deals.json` 을 출력하고 **exit 0** 으로 끝납니다. 기존 `deals.json`(샘플)이 그대로 유지됩니다.
 
 ### 조정 가능한 환경변수
 
@@ -50,6 +52,30 @@
 | `TELEGRAM_CHAT_ID` | (없음) | 텔레그램 채널/채팅 ID (`-100...`). 비어 있으면 발송하지 않음 |
 
 워크플로 `.github/workflows/update-deals.yml` 의 옛 `MIN_PRICE`/`MAX_DEALS` env는 더 이상 사용하지 않습니다(스크립트가 무시하고 로그만 남김). 값을 바꾸려면 같은 `env:` 블록에 `DEAL_MIN_PRICE` · `DEAL_MAX_DEALS` · `DEAL_KEYWORDS` 를 추가하세요.
+
+## 30일 가격 추적·하락 배지 (`data/price_history.json`)
+
+지어낸 원가·할인율 없이 **실제로 관측한 가격 기록**에서만 하락률과 30일 최저가를 계산합니다.
+
+```json
+{
+  "version": 1,
+  "updated_at": "2026-12-31T11:59:27+00:00",
+  "window_days": 30,
+  "count": 60,
+  "products": {
+    "8515149154": {"lastPrice":8900,"lastSeen":"2026-12-31T11:59:27+00:00","points":[["2026-12-31",8900]]}
+  }
+}
+```
+
+- 상품 ID별로 `lastPrice`(직전 관측가) · `lastSeen`(ISO-8601 UTC) · `points`(`[[YYYY-MM-DD, price], ...]`, 그날 최저가 1개)를 보관합니다.
+- 오늘 기준 **30일을 넘긴 포인트는 자동 정리**하고, **60일 넘게 관측되지 않은 상품 항목은 삭제**합니다(상품 1개 = 한 줄 JSON 으로 압축해 파일을 작게 유지).
+- 관측일이 2일 이상이거나 직전 `lastPrice` 와 현재가가 다를 때, `ref_price`(30일 최고가, 직전 `lastPrice` 포함)가 현재가보다 높으면 `drop_pct = round((ref_price - price) / ref_price * 100)` 를 계산합니다. **`drop_pct >= 3` 또는 차액 `>= 1,000원`** 일 때만 `prevPrice = ref_price` · `priceDropPct = drop_pct` 를 딜에 기록합니다.
+- 30일 내 관측 중 `max_price > price` 이고 `price <= min_price` 이면 `isLowest30d: true` (30일 최저가)입니다.
+- 첫 실행에는 `data/deals.json` 의 현재 딜 가격으로 시드한 `data/price_history.json` 이 이미 커밋되어 있고, 다음 실행부터 이 기록과 비교합니다.
+- **웹(`app.js`)**: 딜 카드·히어로 줄에 `📉 30일 최저가` 미니 배지, `priceDropPct` 가 있으면 `-N%` 배지 + `prevPrice` 취소선 원가를 표시합니다. 기록이 없는 딜은 기존과 똑같이 표시됩니다(가짜 할인 없음).
+- **텔레그램 캡션**: `isLowest30d` 면 첫 줄에 `📉 <b>30일 최저가!</b>`(할인율이 있으면 `(-N%)`), 아니면 `priceDropPct` 가 있을 때 `📉 <b>이전가 대비 -N% 하락!</b>`, 가격 줄에 `prevPrice` 취소선`<s>원가</s>`이 붙습니다.
 
 ## 알림 채널·링크 설정 (`data/config.json`)
 
@@ -88,7 +114,7 @@
 
 - **새로 등장한 딜만**: 직전 `data/deals.json` 에 없던 ID 이면서 `data/sent_telegram.json` 에 기록되지 않은 딜만 후보로 삼습니다.
 - **한 번에 최대 5개**: 후보 중 **골드박스 → 로켓배송 → 높은 가격** 순으로 최대 5개만 발송합니다(도배 방지).
-- **메시지 형식**: HTML 캡션에 제목·가격·쿠팡 링크, 하단에 `쿠팡 파트너스` 대가성 한 줄 + `쿠팡에서 보기` 버튼(inline keyboard). 이미지가 있으면 `sendPhoto`, 실패하거나 이미지가 없으면 `sendMessage` 로 대체합니다.
+- **메시지 형식**: HTML 캡션에 (30일 최저가·하락 시 첫 줄에 하락 배지) 제목·가격·쿠팡 링크, 하단에 `쿠팡 파트너스` 대가성 한 줄 + `쿠팡에서 보기` 버튼(inline keyboard). 이미지가 있으면 `sendPhoto`, 실패하거나 이미지가 없으면 `sendMessage` 로 대체합니다.
 - **실패해도 안전**: 텔레그램 오류는 로그만 남기고 무시하므로 `data/deals.json` 갱신은 절대 실패하지 않습니다.
 - 참고: 워크플로 커밋 단계는 `data/deals.json` 만 커밋하므로 `data/sent_telegram.json` 은 CI 실행 사이에 유지되지 않습니다. 그래서 CI 중복 방지는 직전 `deals.json` 의 ID 비교가 기준이며, `sent_telegram.json` 은 로컬 실행에서 추가로 중복을 막습니다.
 - 채널 공개 링크(`https://t.me/...`)가 생기면 `data/config.json` 의 `telegramChannelUrl` 에 넣어주세요.
@@ -112,6 +138,7 @@
 - 각 줄은 초슬림 컴팩트 행(모바일 390px 기준 줄 높이 52px·간격 6px, 3줄 전체 약 168px)으로, 왼쪽에 가격대 **아이콘 배지(💎/🔥/⭐, 글자 없음)** · 가운데 **상품명 1줄 말줄임 + 흰 알약 빨간 가격(할인 시 N% 칩·취소선 원가)** · 오른쪽 **42px 정사각 썸네일(모서리 8px)** 만 둡니다. 줄별 그라데이션(딥 오렌지-레드 / 코랄-오렌지 / 앰버-오렌지)은 그대로 유지합니다.
 - 카테고리 칩(v23)은 **`전체 · 오늘의 특가 · 로켓배송 · 인기 핫딜 · 육류·닭 · 수산물 · 밀키트·간편식 · 라면·간식 · 생수·음료 · 주방가전 · 생활가전 · 로켓프레시 · 생활잡화`** 13개입니다. `오늘의 특가`=`source goldbox` 또는 `badge 골드박스`, `인기 핫딜`=`source search`, `로켓프레시`=`fresh` 또는 제목의 `[로켓프레시]`, `생활잡화`=`category 기타`. 식품 세분화 5종(`육류·닭`·`수산물`·`밀키트·간편식`·`라면·간식`·`생수·음료`)은 `data/deals.json`을 바꾸지 않고 `app.js` 필터가 상품명 키워드로 실시간 분류하며(주방가전·주방용품과 라면 묶음 상품의 맛 이름은 제외), 결과가 0개인 칩은 자동으로 숨겨집니다(`전체` 제외, 선택 중인 칩은 유지).
 - **`전체` 홈 화면 섹션(v24)은 상품 중복 0건 5섹션 큐레이션**입니다(`전체` 칩 + 검색어 없을 때만 표시). 위에서부터 ① **오늘의 특가** (`isGoldbox`, 최대 28개) ② **육류·수산물·밀키트** (`meat|seafood|meal`) ③ **라면·간식·음료** (`snack|drink`) ④ **주방·생활가전** (`kitchen|appliance`) ⑤ **생활잡화** (1~4번에 안 들어간 나머지 전부) 순서로 배정하며, 앞 섹션에 이미 나온 상품 ID는 `seen` 세트에 넣어 아래 섹션에서 제외합니다. 0개인 섹션은 자동 숨김, 각 섹션은 가로 스크롤 + `펼쳐보기`, 하단 `카테고리` 모달의 섹션 점프 항목도 이 5섹션 기준입니다.
+- 딜 카드·히어로의 **`📉 30일 최저가`** 미니 배지와 **`-N%`** 배지·취소선 원가(v25)는 `data/price_history.json` 의 실제 30일 관측 기록이 있을 때만 표시됩니다. 기록이 없는 딜은 기존과 똑같이 할인 표시 없이 나옵니다.
 
 ## 뮤즈 `구매링크 모음집` 연결 (추후)
 
