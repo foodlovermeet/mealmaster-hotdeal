@@ -102,6 +102,7 @@
     }
   };
 
+  var deferredInstallPrompt = null;
   var lastFocused = null;
   var modalOpen = false;
 
@@ -559,6 +560,7 @@
   }
 
   function notifyModalHtml() {
+    var canInstall = Boolean(deferredInstallPrompt);
     var telegram = state.config.telegramChannelUrl;
     var note = telegram
       ? '텔레그램 채널을 누르면 새 핫딜이 올라올 때마다 가장 빠르게 알림을 받아 볼 수 있어요.'
@@ -569,6 +571,15 @@
       '<div class="channel-list">' +
         telegramChannelHtml(telegram) +
       '</div>' +
+      '<div class="modal-section">' +
+        '<h3>📲 홈 화면에 추가 (PWA)</h3>' +
+        '<ul>' +
+          '<li><b>안드로이드 Chrome</b> · 오른쪽 위 ⋮ 메뉴 → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b></li>' +
+          '<li><b>아이폰 Safari</b> · 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b></li>' +
+          '<li><b>PC Chrome·Edge</b> · 주소창 오른쪽 <b>설치</b> 아이콘 클릭</li>' +
+        '</ul>' +
+      '</div>' +
+      '<button class="modal-btn" id="installBtn" type="button"' + (canInstall ? '' : ' hidden') + '>지금 홈 화면에 추가하기</button>' +
       '<p class="modal-note">' + note + '</p>';
   }
 
@@ -782,6 +793,14 @@
       }
       return;
     }
+    var installBtn = e.target.closest('#installBtn');
+    if (installBtn && deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(function () {
+        deferredInstallPrompt = null;
+        closeModal();
+      });
+    }
   });
 
   if (els.tabbar) {
@@ -859,6 +878,14 @@
   });
 
   els.retryBtn.addEventListener('click', loadDeals);
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredInstallPrompt = null;
+  });
 
   /* ---------- service worker (PWA) ---------- */
   if ('serviceWorker' in navigator) {
