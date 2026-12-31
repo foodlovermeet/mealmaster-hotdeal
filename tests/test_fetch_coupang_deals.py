@@ -562,9 +562,12 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertEqual(first["method"], "sendPhoto")
         self.assertEqual(first["payload"]["chat_id"], "-1001234567890")
         self.assertEqual(first["payload"]["parse_mode"], "HTML")
-        self.assertEqual(
-            first["payload"]["reply_markup"]["inline_keyboard"][0][0]["text"],
-            "쿠팡에서 보기",
+        # 인라인 버튼(reply_markup) 없이 평문 URL 로만 링크를 안내한다
+        self.assertNotIn("reply_markup", first["payload"])
+        self.assertNotIn("<a href", first["payload"]["caption"])
+        self.assertIn(
+            "👇 쿠팡에서 바로 보기\nhttps://link.coupang.com/re/AFFSDP?pageKey=G2",
+            first["payload"]["caption"],
         )
         # 발송(확인) 기록이 저장되어 다음 실행에서 다시 보내지 않는다
         sent = json.load(open(self.mod.SENT_TELEGRAM_PATH, encoding="utf-8"))["sent_ids"]
@@ -667,7 +670,12 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertIn("8,660원", caption)
         self.assertIn("&lt;배수구&gt;", caption)
         self.assertNotIn("<배수구>", caption)
-        self.assertIn('href="https://link.coupang.com/re/AFFSDP?pageKey=1&amp;a=2"', caption)
+        self.assertNotIn("<a href", caption)
+        self.assertNotIn('href="', caption)
+        self.assertIn(
+            '👇 쿠팡에서 바로 보기\nhttps://link.coupang.com/re/AFFSDP?pageKey=1&amp;a=2',
+            caption,
+        )
         self.assertIn("골드박스", caption)
         self.assertIn("로켓배송", caption)
         self.assertIn("쿠팡 파트너스", caption)
@@ -1034,8 +1042,12 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertEqual(lines[0], "☀️ [식단선생] 오늘의 특가 TOP 5")
         numbered = [line for line in lines if line[:3] in ("1. ", "2. ", "3. ", "4. ", "5. ")]
         self.assertEqual(len(numbered), 5)
-        self.assertTrue(numbered[0].startswith("1. 골드박스 6 — <b>20,000원</b> (<a href=\"https://"))
-        self.assertTrue(numbered[0].endswith(">링크</a>)"))
+        self.assertEqual(numbered[0], "1. 골드박스 6 — <b>20,000원</b>")
+        first_index = lines.index(numbered[0])
+        self.assertEqual(lines[first_index + 1], "https://link.coupang.com/re/AFFSDP?pageKey=G6")
+        self.assertNotIn("<a href", payload["text"])
+        url_lines = [line for line in lines if line.startswith("https://link.coupang.com/")]
+        self.assertEqual(len(url_lines), 5)
         self.assertIn("골드박스 2", "\n".join(numbered))
         self.assertNotIn("골드박스 1", "\n".join(numbered))  # 가장 싼 6번째는 제외
         self.assertEqual(
@@ -1089,8 +1101,10 @@ class FetchCoupangDealsTest(unittest.TestCase):
              "url": "https://x/s?a=1&b=2", "source": "search"},
         ]
         text = self.mod.build_morning_digest(deals, now=stamp)
-        self.assertIn("1. 검색 &lt;특가&gt; &amp; 상품 — <b>7,000원</b>", text)
-        self.assertIn('href="https://x/s?a=1&amp;b=2"', text)
+        self.assertIn("1. 검색 &lt;특가&gt; &amp; 상품 — <b>7,000원</b>\nhttps://x/s?a=1&amp;b=2", text)
+        self.assertNotIn("<a href", text)
+        self.assertNotIn('href="', text)
+        self.assertNotIn("</a>", text)
         self.assertIn("🕒 08:00 KST 기준", text)
 
     def test_morning_digest_failure_not_recorded_and_retries(self):
@@ -1137,12 +1151,64 @@ class FetchCoupangDealsTest(unittest.TestCase):
             dict(self.base_telegram_deal(), title="가" * 500)
         )
         self.assertLessEqual(len(caption), self.mod.TELEGRAM_CAPTION_LIMIT)
+        self.assertIn("👇 쿠팡에서 바로 보기\nhttps://link.coupang.com/re/AFFSDP?pageKey=1", caption)
         self.assertTrue(
             caption.endswith(
                 "🕒 18:45 KST 확인\n💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!\n"
                 "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
             )
         )
+
+    def test_telegram_caption_long_url_keeps_url_and_footer(self):
+        self.set_kst(18, 45)
+        long_url = "https://link.coupang.com/re/AFFSDP?" + "p=1&" * 90
+        caption = self.mod.build_telegram_caption(
+            dict(self.base_telegram_deal(), title="가" * 500, url=long_url)
+        )
+        self.assertLessEqual(len(caption), self.mod.TELEGRAM_CAPTION_LIMIT)
+        self.assertIn("👇 쿠팡에서 바로 보기\n" + long_url.replace("&", "&amp;"), caption)
+        self.assertIn(self.mod.TELEGRAM_WOW_HINT, caption)
+        self.assertTrue(caption.endswith(self.mod.TELEGRAM_CAPTION_DISCLOSURE))
+        self.assertNotIn("<a href", caption)
+
+    def test_telegram_caption_omits_url_block_without_http_url(self):
+        self.set_kst(12, 0)
+        for bad_url in ("", "   ", "link.coupang.com/x"):
+            caption = self.mod.build_telegram_caption(
+                dict(self.base_telegram_deal(), url=bad_url)
+            )
+            self.assertNotIn("👇 쿠팡에서 바로 보기", caption)
+            self.assertNotIn("<a href", caption)
+            self.assertIn("펑크린", caption)
+            self.assertIn("🕒 12:00 KST 확인", caption)
+            self.assertIn(self.mod.TELEGRAM_WOW_HINT, caption)
+            self.assertIn(self.mod.TELEGRAM_CAPTION_DISCLOSURE, caption)
+
+    def test_send_telegram_deal_has_no_reply_markup(self):
+        deal = self.base_telegram_deal()
+        calls = []
+        with mock.patch.object(
+            self.mod, "telegram_api_call",
+            side_effect=lambda token, method, payload: calls.append((method, payload)) or {"ok": True},
+        ):
+            self.mod.send_telegram_deal("123:TOK", "-1001", deal)
+        self.assertEqual([c[0] for c in calls], ["sendPhoto"])
+        payload = calls[0][1]
+        self.assertNotIn("reply_markup", payload)
+        self.assertIn("https://link.coupang.com/re/AFFSDP?pageKey=1", payload["caption"])
+        self.assertNotIn("<a href", payload["caption"])
+
+        # 이미지가 없으면 sendMessage 로 가고 여기에도 reply_markup 이 없다
+        calls.clear()
+        with mock.patch.object(
+            self.mod, "telegram_api_call",
+            side_effect=lambda token, method, payload: calls.append((method, payload)) or {"ok": True},
+        ):
+            self.mod.send_telegram_deal("123:TOK", "-1001", dict(deal, image=""))
+        self.assertEqual([c[0] for c in calls], ["sendMessage"])
+        payload = calls[0][1]
+        self.assertNotIn("reply_markup", payload)
+        self.assertIn("https://link.coupang.com/re/AFFSDP?pageKey=1", payload["text"])
 
     def test_telegram_api_call_posts_json_and_checks_ok(self):
         captured = {}

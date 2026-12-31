@@ -832,8 +832,26 @@ def is_morning_digest_window(now=None):
     return TELEGRAM_DIGEST_START_HOUR <= hour < TELEGRAM_DIGEST_END_HOUR
 
 
+def fit_escaped_text(text, limit):
+    """html.escape 후 길이가 limit 이하가 되도록 뒤를 '…' 로 줄인 문자열을 반환."""
+    if limit <= 0:
+        return ""
+    if len(html.escape(text)) <= limit:
+        return text
+    kept = ""
+    for char in text:
+        if len(html.escape(kept + char + "…")) > limit:
+            break
+        kept += char
+    return (kept + "…") if kept else ""
+
+
 def build_telegram_caption(deal, now=None):
-    """텔레그램 HTML 캡션: 제목·가격·쿠팡 링크 + 맨 아래 확인 시각·와우·쿠폰 안내·제휴 안내."""
+    """텔레그램 HTML 캡션: 제목·가격 + 맨 아래 평문 쿠팡 URL·확인 시각·와우·쿠폰 안내·제휴 안내.
+
+    숨긴 링크(<a href>) 없이 쿠팡 URL 을 본문 평문으로 노출한다.
+    길이 한도(TELEGRAM_CAPTION_LIMIT)를 넘으면 제목·본문 쪽만 줄이고 URL 과 footer 는 남긴다.
+    """
     title = str(deal.get("title") or "").strip()
     url = str(deal.get("url") or "").strip()
     price = to_int(deal.get("price"))
@@ -855,34 +873,41 @@ def build_telegram_caption(deal, now=None):
     # 진짜 30일 가격 기록에서 나온 하락 정보만 표시한다 (지어낸 할인 금지)
     drop_pct = to_int(deal.get("priceDropPct"))
     prev_price = to_int(deal.get("prevPrice"))
-    lines = []
+    top_lines = []
     if deal.get("isLowest30d"):
         lowest = "📉 <b>30일 최저가!"
         if drop_pct > 0:
             lowest += " (-%d%%)" % drop_pct
-        lines.append(lowest + "</b>")
+        top_lines.append(lowest + "</b>")
     elif drop_pct > 0:
-        lines.append("📉 <b>이전가 대비 -%d%% 하락!</b>" % drop_pct)
-    lines.append("<b>%s</b>" % html.escape(header))
-    if url.startswith("http"):
-        lines.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), html.escape(title)))
-    else:
-        lines.append(html.escape(title))
+        top_lines.append("📉 <b>이전가 대비 -%d%% 하락!</b>" % drop_pct)
     price_line = "💰 <b>%s</b>" % "{:,}원".format(price)
     if prev_price > price:
         price_line += " <s>%s</s>" % "{:,}원".format(prev_price)
-    lines.append(price_line)
-    body = "\n".join(lines)
 
-    # 캡션 맨 아래: 확인 시각 + 와우·쿠폰 안내 + 짧은 제휴 안내 (잘려도 이 줄들은 남긴다)
+    # 캡션 맨 아래: 평문 쿠팡 URL + 확인 시각 + 와우·쿠폰 안내 + 짧은 제휴 안내 (잘려도 이 줄들은 남긴다)
     stamp = kst_now(now).strftime("%H:%M")
     footer = "🕒 %s KST 확인\n%s\n%s" % (stamp, TELEGRAM_WOW_HINT, TELEGRAM_CAPTION_DISCLOSURE)
-    caption = body + "\n" + footer
+    tail = footer
+    if url.startswith("http"):
+        tail = "👇 쿠팡에서 바로 보기\n%s\n%s" % (html.escape(url), footer)
+
+    def compose(title_text, header_text):
+        body = list(top_lines)
+        body.append("<b>%s</b>" % html.escape(header_text))
+        if title_text:
+            body.append(html.escape(title_text))
+        body.append(price_line)
+        return "\n".join(body) + "\n" + tail
+
+    caption = compose(title, header)
     if len(caption) > TELEGRAM_CAPTION_LIMIT:
-        keep = TELEGRAM_CAPTION_LIMIT - len(footer) - 2
-        if keep > 0:
-            body = body[:keep - 1] + "…"
-        caption = body + "\n" + footer
+        # 제목·본문 쪽만 줄인다: 제목 → 헤더 순. URL 블록과 footer 는 그대로 남긴다.
+        title = fit_escaped_text(title, TELEGRAM_CAPTION_LIMIT - len(compose("", header)))
+        caption = compose(title, header)
+        if len(caption) > TELEGRAM_CAPTION_LIMIT:
+            header = fit_escaped_text(header, TELEGRAM_CAPTION_LIMIT - len(compose("", "")))
+            caption = compose("", header)
     return caption
 
 
@@ -921,8 +946,9 @@ def build_morning_digest(deals, now=None):
             title = title[:TELEGRAM_TITLE_LIMIT - 1] + "…"
         url = str(deal.get("url") or "").strip()
         price = "{:,}원".format(to_int(deal.get("price")))
-        link = '<a href="%s">링크</a>' % html.escape(url, quote=True)
-        lines.append("%d. %s — <b>%s</b> (%s)" % (index, html.escape(title), price, link))
+        lines.append("%d. %s — <b>%s</b>" % (index, html.escape(title), price))
+        if url.startswith("http"):
+            lines.append(html.escape(url))
     lines.append("")
     lines.append(TELEGRAM_WOW_HINT)
     lines.append(TELEGRAM_DIGEST_FOOTER % stamp)
@@ -1016,13 +1042,10 @@ def send_telegram_deal(token, chat_id, deal, now=None):
     KST 22:00~07:59 이면 payload 에 disable_notification=true (야간 무음), 낮에는 false.
     """
     caption = build_telegram_caption(deal, now=now)
-    url = str(deal.get("url") or "").strip()
     image = str(deal.get("image") or "").strip()
     silent = is_quiet_hours_kst(now)
-    reply_markup = None
-    if url.startswith("http"):
-        reply_markup = {"inline_keyboard": [[{"text": "쿠팡에서 보기", "url": url}]]}
 
+    # 인라인 버튼(reply_markup) 없이 캡션 본문의 평문 URL 로만 쿠팡 링크를 안내한다.
     if image.startswith("http"):
         payload = {
             "chat_id": chat_id,
@@ -1031,8 +1054,6 @@ def send_telegram_deal(token, chat_id, deal, now=None):
             "parse_mode": "HTML",
             "disable_notification": silent,
         }
-        if reply_markup:
-            payload["reply_markup"] = reply_markup
         try:
             return telegram_api_call(token, "sendPhoto", payload)
         except Exception as exc:  # noqa: BLE001
@@ -1045,8 +1066,6 @@ def send_telegram_deal(token, chat_id, deal, now=None):
         "parse_mode": "HTML",
         "disable_notification": silent,
     }
-    if reply_markup:
-        payload["reply_markup"] = reply_markup
     return telegram_api_call(token, "sendMessage", payload)
 
 
