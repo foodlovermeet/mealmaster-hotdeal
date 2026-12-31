@@ -4,25 +4,8 @@
   "source": "coupang_partners_goldbox+search",
   "sub_id": "mealmaster_hotdeal",
   "min_price": 5000,
-  "count": 60,
+  "count": 59,
   "deals": [
-    {
-      "id": "8544711287",
-      "title": "펑크린 배수구세정제",
-      "image": "https://image1.coupangcdn.com/image/retail/images/4899781956948-eb1904e3-2513-433e-a8e5-4450d866c453.png",
-      "price": 8660,
-      "original_price": 8660,
-      "discount_rate": 0,
-      "category": "기타",
-      "rocket": true,
-      "rocket_fresh": false,
-      "free_shipping": false,
-      "badge": "골드박스",
-      "is_new": false,
-      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=8544711287&itemId=26288206323&vendorItemId=3004389595&traceid=V0-143-ded827f95b33909a&pt=0&slot=1",
-      "source": "goldbox",
-      "keyword": ""
-    },
     {
       "id": "8515149154",
       "title": "기가 바베큐 마쉬멜로우",
