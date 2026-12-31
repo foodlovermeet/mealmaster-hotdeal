@@ -77,6 +77,7 @@
     notifyBtn: document.getElementById('notifyBtn'),
     tabbar: document.querySelector('.tabbar'),
     picksTab: document.getElementById('picksTab'),
+    influencerTab: document.getElementById('influencerTab'),
     modalBackdrop: document.getElementById('modalBackdrop'),
     modalRoot: document.getElementById('modalRoot'),
     modalClose: document.getElementById('modalClose'),
@@ -658,6 +659,7 @@
         state.config.museUrl = validHttpUrl(data.museUrl);
         state.config.influencerUrl = validHttpUrl(data.influencerUrl);
         syncPicksTab();
+        syncInfluencerTab();
       })
       .catch(function () { /* config.json is optional */ });
   }
@@ -673,6 +675,30 @@
     } else {
       els.picksTab.setAttribute('href', '#');
     }
+  }
+
+  /* 인플루언서 탭: influencerUrl 이 있으면 실제 링크(a[href])로 바로 새 탭 이동, 없으면 비활성 처리 → 클릭 시 안내 모달 */
+  function syncInfluencerTab() {
+    if (!els.influencerTab) return;
+    var url = state.config.influencerUrl;
+    if (url) {
+      els.influencerTab.setAttribute('href', url);
+      els.influencerTab.setAttribute('target', '_blank');
+      els.influencerTab.setAttribute('rel', 'noopener noreferrer');
+      els.influencerTab.removeAttribute('aria-disabled');
+      els.influencerTab.classList.remove('is-disabled');
+    } else {
+      els.influencerTab.setAttribute('href', '#');
+      els.influencerTab.setAttribute('aria-disabled', 'true');
+      els.influencerTab.classList.add('is-disabled');
+    }
+  }
+
+  function influencerModalHtml() {
+    return '' +
+      '<h2 class="modal-title" id="modalTitle">✨ 인플루언서</h2>' +
+      '<p class="modal-sub">식단선생 쿠팡 인플루언서 스토어 링크를 준비 중이에요.</p>' +
+      '<p class="modal-note">링크가 연결되면 이 탭에서 바로 새 창으로 이동할 수 있어요. 지금은 홈에서 핫딜을 먼저 만나 보세요.</p>';
   }
 
   function loadDeals() {
@@ -777,9 +803,16 @@
       } else if (name === 'category') {
         setActiveTab('category');
         openModal(sectionModalHtml());
-      } else if (name === 'notify') {
-        setActiveTab('notify');
-        openModal(notifyModalHtml());
+      } else if (name === 'influencer') {
+        /* influencerUrl 이 있으면 앵커 기본 동작으로 인플루언서 스토어를 새 탭에서 바로 연다 (모달 없음) */
+        if (state.config.influencerUrl) {
+          tab.setAttribute('href', state.config.influencerUrl);
+          tab.setAttribute('target', '_blank');
+          tab.setAttribute('rel', 'noopener noreferrer');
+          return;
+        }
+        e.preventDefault();
+        openModal(influencerModalHtml());
       } else if (name === 'picks') {
         /* museUrl 이 있으면 앵커 기본 동작으로 새 탭에서 모음집을 바로 연다 (모달 없음) */
         if (state.config.museUrl) {
