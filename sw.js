@@ -1,0 +1,72 @@
+/* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json 네트워크 우선) */
+var CACHE_NAME = 'mealmaster-hotdeal-v1';
+var SHELL_ASSETS = [
+  './',
+  './index.html',
+  './style.css',
+  './app.js',
+  './manifest.json',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png'
+];
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(function (cache) { return cache.addAll(SHELL_ASSETS); })
+      .then(function () { return self.skipWaiting(); })
+  );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys()
+      .then(function (keys) {
+        return Promise.all(keys.filter(function (key) { return key !== CACHE_NAME; })
+          .map(function (key) { return caches.delete(key); }));
+      })
+      .then(function () { return self.clients.claim(); })
+  );
+});
+
+self.addEventListener('fetch', function (event) {
+  var request = event.request;
+  if (request.method !== 'GET') return;
+
+  var url;
+  try { url = new URL(request.url); } catch (err) { return; }
+  if (url.origin !== self.location.origin) return;
+
+  /* 핫딜 데이터는 항상 최신 우선, 실패 시 캐시로 대체 */
+  if (url.pathname.indexOf('/data/deals.json') !== -1) {
+    event.respondWith(
+      fetch(request, { cache: 'no-store' })
+        .then(function (response) {
+          if (response && response.ok) {
+            var copy = response.clone();
+            caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
+          }
+          return response;
+        })
+        .catch(function () { return caches.match(request); })
+    );
+    return;
+  }
+
+  /* 정적 자산은 캐시 우선 + 백그라운드 갱신 */
+  event.respondWith(
+    caches.match(request).then(function (cached) {
+      var network = fetch(request)
+        .then(function (response) {
+          if (response && response.ok) {
+            var copy = response.clone();
+            caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
+          }
+          return response;
+        })
+        .catch(function () { return cached; });
+      return cached || network;
+    })
+  );
+});

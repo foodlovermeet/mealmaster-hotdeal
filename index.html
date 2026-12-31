@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>식단선생 핫딜 · 오늘의 쿠팡 초특가</title>
+  <meta name="description" content="매일 자동으로 갱신되는 쿠팡 골드박스 핫딜. 1만 원 이상 식품·주방가전·생활가전만 골라 모았습니다.">
+  <meta name="theme-color" content="#ff5a2a">
+  <meta name="color-scheme" content="light">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="식단선생 핫딜">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="식단선생 핫딜">
+  <meta property="og:title" content="식단선생 핫딜 · 오늘의 쿠팡 초특가">
+  <meta property="og:description" content="매일 자동으로 갱신되는 쿠팡 골드박스 핫딜. 1만 원 이상 식품·주방가전·생활가전만 골라 모았습니다.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <div class="sticky-top">
+      <p class="disclosure-bar" role="note">이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="식단선생 핫딜 홈">
+          <span class="brand-flame" aria-hidden="true">🔥</span>
+          <span class="brand-name">식단선생 핫딜</span>
+        </a>
+        <button class="notify-btn" id="notifyBtn" type="button" aria-haspopup="dialog" aria-controls="modalRoot">
+          <svg class="ico-bell" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.7 21a2 2 0 0 1-3.4 0"></path>
+          </svg>
+          <span>알림받기</span>
+          <i class="notify-dot" aria-hidden="true"></i>
+        </button>
+      </header>
+    </div>
+
+    <main class="content" id="mainContent">
+      <div class="sample-banner" id="sampleBanner" hidden>
+        <span class="sample-dot" aria-hidden="true"></span>
+        <span>지금은 <strong>예시(샘플) 데이터</strong>예요. 쿠팡파트너스 API가 연결되면 실제 핫딜이 자동으로 채워집니다.</span>
+      </div>
+
+      <section class="hero-section" id="heroSection" aria-label="오늘의 초특가" hidden></section>
+
+      <section class="controls" aria-label="검색과 정렬">
+        <div class="search-row">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.6-3.6"></path>
+            </svg>
+            <input id="searchInput" type="search" placeholder="상품명 검색 (예: 에어프라이어)" autocomplete="off" enterkeyhint="search" aria-label="상품명 검색">
+            <button class="search-clear" id="searchClear" type="button" aria-label="검색어 지우기" hidden>×</button>
+          </div>
+          <label class="sort-wrap" aria-label="정렬 방식">
+            <select id="sortSelect" class="sort-select">
+              <option value="latest">최신순</option>
+              <option value="discount">할인율순</option>
+              <option value="price">낮은가격순</option>
+            </select>
+          </label>
+        </div>
+        <div class="chips" id="categoryChips" role="tablist" aria-label="카테고리"></div>
+      </section>
+
+      <div class="list-head">
+        <h2 class="list-title" id="listTitle">전체 핫딜</h2>
+        <span class="list-count" id="listCount"></span>
+      </div>
+
+      <section class="deal-grid" id="dealGrid" aria-live="polite"></section>
+
+      <div class="empty-state" id="emptyState" hidden>
+        <div class="empty-emoji" aria-hidden="true">🔍</div>
+        <p class="empty-title" id="emptyTitle">조건에 맞는 핫딜이 없어요</p>
+        <p class="empty-desc" id="emptyDesc">다른 검색어나 카테고리를 골라 보세요.</p>
+        <button class="ghost-btn" id="resetFiltersBtn" type="button">전체 핫딜 보기</button>
+      </div>
+
+      <div class="error-state" id="errorState" hidden>
+        <div class="empty-emoji" aria-hidden="true">😢</div>
+        <p class="empty-title">핫딜을 불러오지 못했어요</p>
+        <p class="empty-desc">잠시 뒤에 다시 시도해 주세요.</p>
+        <button class="ghost-btn" id="retryBtn" type="button">다시 불러오기</button>
+      </div>
+
+      <p class="updated-at" id="updatedAt" hidden></p>
+
+      <footer class="footer">
+        <p class="footer-disclosure">이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+        <p class="footer-meta">식단선생 핫딜 · 매일 자동 갱신</p>
+      </footer>
+    </main>
+
+    <nav class="tabbar" aria-label="주요 메뉴">
+      <button class="tab is-active" type="button" data-tab="home" aria-current="page">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5 12 3l9 7.5"></path>
+          <path d="M5 9.5V21h14V9.5"></path>
+          <path d="M10 21v-6h4v6"></path>
+        </svg>
+        <span>홈</span>
+      </button>
+      <button class="tab" type="button" data-tab="category">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 6h16"></path>
+          <path d="M4 12h16"></path>
+          <path d="M4 18h16"></path>
+        </svg>
+        <span>카테고리</span>
+      </button>
+      <button class="tab" type="button" data-tab="notify">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.7 21a2 2 0 0 1-3.4 0"></path>
+        </svg>
+        <span>알림</span>
+      </button>
+      <button class="tab" type="button" data-tab="picks">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="8" width="18" height="13" rx="2"></rect>
+          <path d="M12 8v13"></path>
+          <path d="M3 12h18"></path>
+          <path d="M12 8c-1.5-3-6-3.5-6-1S9 8 12 8c3 0 6-.5 6-3s-4.5-2-6 1Z"></path>
+        </svg>
+        <span>추천상품</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" id="modalRoot" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">
+      <button class="modal-close" id="modalClose" type="button" aria-label="닫기">×</button>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
