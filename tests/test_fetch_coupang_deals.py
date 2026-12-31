@@ -1064,8 +1064,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
         )
         self.assertEqual(
             lines[-2],
-            "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어</b> 파격적인 가격이 적용될 수 있으니 "
-            "<b>꼭 확인해 보세요!</b></blockquote>",
+            "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>",
         )
         # price_history.json _meta 에 오늘 KST 날짜 기록
         self.assertEqual(self.read_history()["_meta"]["morningDigestDate"], "2026-12-31")
@@ -1157,8 +1156,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertEqual(lines[-3], "🕒 09:07 KST 확인")
         self.assertEqual(
             lines[-2],
-            "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어</b> 파격적인 가격이 적용될 수 있으니 "
-            "<b>꼭 확인해 보세요!</b></blockquote>",
+            "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>",
         )
         self.assertEqual(lines[-1], "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요.")
         self.assertIn("💰 <b><u>8,000원</u> (와우가? ↓)</b>", caption)
@@ -1173,8 +1171,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertTrue(
             caption.endswith(
                 "🕒 18:45 KST 확인\n"
-                "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어</b> 파격적인 가격이 적용될 수 있으니 "
-                "<b>꼭 확인해 보세요!</b></blockquote>\n"
+                "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>\n"
                 "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
             )
         )
@@ -1229,8 +1226,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
 
     def test_caption_and_digest_include_blockquote_wow_box(self):
         expected_box = (
-            "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어</b> 파격적인 가격이 적용될 수 있으니 "
-            "<b>꼭 확인해 보세요!</b></blockquote>"
+            "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>"
         )
         self.assertEqual(self.mod.TELEGRAM_WOW_HINT, expected_box)
 
@@ -1264,8 +1260,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
             caption,
         )
         self.assertTrue(caption.endswith(
-            "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어</b> 파격적인 가격이 적용될 수 있으니 "
-            "<b>꼭 확인해 보세요!</b></blockquote>\n"
+            "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>\n"
             "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
         ))
         self.assertNotIn("<a href", caption)
