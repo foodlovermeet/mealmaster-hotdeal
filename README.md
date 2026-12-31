@@ -1,6 +1,6 @@
 # 🔥 식단선생 핫딜 (`mealmaster-hotdeal`)
 
-쿠팡파트너스 **골드박스** 핫딜을 GitHub Actions로 하루 3번 자동 수집·갱신해서 GitHub Pages로 보여 주는 정적 핫딜 페이지입니다.
+쿠팡파트너스 **골드박스 + 키워드 검색** 핫딜을 GitHub Actions로 자동 수집·갱신해서 GitHub Pages로 보여 주는 정적 핫딜 페이지입니다.
 
 - 라이브 페이지: https://foodlovermeet.github.io/mealmaster-hotdeal/
 - 저장소: https://github.com/foodlovermeet/mealmaster-hotdeal
@@ -21,15 +21,18 @@
 ├── data/deals.json                  # 핫딜 데이터 (mode: sample → live)
 ├── data/config.json                 # 알림 채널·추천상품 링크 설정 (카카오 오픈채팅·텔레그램·뮤즈)
 ├── scripts/fetch_coupang_deals.py   # 쿠팡파트너스 OpenAPI 수집 스크립트 (표준 라이브러리만)
-├── .github/workflows/update-deals.yml  # 하루 3회 자동 갱신 워크플로
+├── tests/test_fetch_coupang_deals.py # fetch 스크립트 단위 테스트 (mock 응답)
+├── .github/workflows/update-deals.yml  # 30분마다 자동 갱신 워크플로
 └── .nojekyll                        # GitHub Pages Jekyll 처리 비활성화
 ```
 
 ## 동작 방식
 
-1. `.github/workflows/update-deals.yml` 이 **KST 08:00 · 12:00 · 18:00** (UTC `23:00` · `03:00` · `09:00`)과 수동 실행(`workflow_dispatch`)으로 돌아갑니다.
-2. `scripts/fetch_coupang_deals.py` 가 쿠팡파트너스 OpenAPI 골드박스(`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/goldbox`)를 HMAC-SHA256 서명으로 호출합니다.
-3. 1만 원 이상 상품만 골라 `식품` / `주방가전` / `생활가전` / `기타` 로 분류하고, API가 돌려준 **본인 제휴 링크(`productUrl`)** 그대로 `data/deals.json` 에 기록합니다 (`mode: "live"`, `updated_at` KST ISO).
+1. `.github/workflows/update-deals.yml` 이 **30분마다** (`*/30 * * * *`)와 수동 실행(`workflow_dispatch`)으로 돌아갑니다.
+2. `scripts/fetch_coupang_deals.py` 가 쿠팡파트너스 OpenAPI를 HMAC-SHA256 서명으로 호출합니다.
+   - **골드박스** (`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/goldbox`) — 1차 수집, 항상 우선 포함
+   - **키워드 검색** (`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/search?keyword=…&limit=10&subId=…`) — 기본 키워드 8개(닭가슴살·밀키트·간식·라면·생수·에어프라이어·텀블러·가습기)를 0.5초 간격으로 호출. 실패한 키워드(429·5xx·타임아웃 등)는 로그만 남기고 건너뛰며, 골드박스 결과는 유지됩니다.
+3. **5,000원 이상** 상품만 골라 `식품` / `주방가전` / `생활가전` / `기타` 로 분류합니다. `productId` 중복은 골드박스 우선으로 제거하고, 골드박스를 먼저 담은 뒤 남은 슬롯을 키워드별로 골고루(round-robin, 로켓배송 우선) 채워 **최대 60개**까지 구성합니다. API가 돌려준 **본인 제휴 링크(`productUrl`)** 그대로 `data/deals.json` 에 기록합니다 (`mode: "live"`, `updated_at` KST ISO). 정가·할인율은 API가 실제로 줄 때만 쓰고 지어내지 않습니다.
 4. `data/deals.json` 이 바뀌면 워크플로가 `github-actions[bot]` 이름으로 자동 커밋·push → GitHub Pages에 바로 반영됩니다.
 5. **API 키가 아직 없으면** 스크립트가 `API keys not configured; keeping existing deals.json` 을 출력하고 **exit 0** 으로 끝납니다. 기존 `deals.json`(샘플)이 그대로 유지됩니다.
 
@@ -37,11 +40,12 @@
 
 | 이름 | 기본값 | 설명 |
 | --- | --- | --- |
-| `MIN_PRICE` | `10000` | 이 가격 미만 상품 제외 |
-| `MAX_DEALS` | `30` | 저장할 최대 상품 수 |
+| `DEAL_MIN_PRICE` | `5000` | 이 가격 미만 상품 제외 |
+| `DEAL_MAX_DEALS` | `60` | 저장할 최대 상품 수 |
+| `DEAL_KEYWORDS` | 닭가슴살,밀키트,간식,라면,생수,에어프라이어,텀블러,가습기 | 키워드 검색어 (쉼표 구분) |
 | `SUB_ID` | `mealmaster_hotdeal` | 쿠팡파트너스 추적용 subId |
 
-값은 `.github/workflows/update-deals.yml` 의 `env:` 에서 바꿀 수 있습니다.
+워크플로 `.github/workflows/update-deals.yml` 의 옛 `MIN_PRICE`/`MAX_DEALS` env는 더 이상 사용하지 않습니다(스크립트가 무시하고 로그만 남김). 값을 바꾸려면 같은 `env:` 블록에 `DEAL_MIN_PRICE` · `DEAL_MAX_DEALS` · `DEAL_KEYWORDS` 를 추가하세요.
 
 ## 알림 채널·링크 설정 (`data/config.json`)
 
@@ -83,5 +87,6 @@
 python3 -m http.server 8000
 # http://localhost:8000/ → index.html · data/deals.json 확인
 python3 -m py_compile scripts/fetch_coupang_deals.py
+python3 -m unittest discover -s tests -v   # mock 응답 단위 테스트
 python3 scripts/fetch_coupang_deals.py   # 키 없이 실행 → 안전 종료(exit 0) 확인
 ```

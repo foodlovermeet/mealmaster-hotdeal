@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""fetch_coupang_deals.py 로컬 단위 테스트 (mock 응답, 네트워크 없음).
+
+실행:  python3 -m unittest discover -s tests -v
+확인 항목: 5,000원 필터 · 중복 제거(골드박스 우선) · 로켓배송 우선 ·
+          키워드별 round-robin · 최대 60개 · 부분 실패(429 등) 방어 ·
+          옛 워크플로 env(MIN_PRICE/MAX_DEALS) 무시 · 부분 실패 시 골드박스 보존
+"""
+
+import importlib.util
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT_PATH = os.path.join(REPO_ROOT, "scripts", "fetch_coupang_deals.py")
+
+
+def load_module():
+    spec = importlib.util.spec_from_file_location("fetch_coupang_deals_under_test", SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def product(pid, name, price, rocket=False, free_shipping=False):
+    return {
+        "productId": pid,
+        "productName": name,
+        "productPrice": price,
+        "productImage": "https://img.example.com/%s.jpg" % pid,
+        "productUrl": "https://link.coupang.com/re/AFFSDP?pageKey=%s" % pid,
+        "isRocket": rocket,
+        "isFreeShipping": free_shipping,
+    }
+
+
+def goldbox_payload(items):
+    return {"rCode": 0, "rMessage": "", "data": items}
+
+
+def search_payload(items):
+    return {"rCode": 0, "rMessage": "", "data": {"landingUrl": "https://coupang.com", "productData": items}}
+
+
+class FetchCoupangDealsTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_module()
+        self.tmpdir = tempfile.mkdtemp(prefix="hotdeal-test-")
+        self.deals_path = os.path.join(self.tmpdir, "deals.json")
+        self.mod.DEALS_PATH = self.deals_path
+        self.sleeps = []
+        self.mod.time.sleep = lambda seconds: self.sleeps.append(seconds)
+        self.env = {
+            "COUPANG_ACCESS_KEY": "test-access",
+            "COUPANG_SECRET_KEY": "test-secret",
+            "SUB_ID": "mealmaster_hotdeal",
+        }
+
+    def run_main(self, goldbox=None, search=None, extra_env=None):
+        env = dict(self.env)
+        env.update(extra_env or {})
+
+        def fake_goldbox(access_key, secret_key, sub_id):
+            if isinstance(goldbox, Exception):
+                raise goldbox
+            return goldbox if goldbox is not None else goldbox_payload([])
+
+        search_calls = []
+
+        def fake_search(access_key, secret_key, sub_id, keyword, limit=None):
+            search_calls.append((keyword, limit))
+            result = (search or {}).get(keyword)
+            if isinstance(result, Exception):
+                raise result
+            return result if result is not None else search_payload([])
+
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(self.mod, "request_goldbox", side_effect=fake_goldbox), \
+                mock.patch.object(self.mod, "request_search", side_effect=fake_search):
+            code = self.mod.main()
+        data = None
+        if os.path.exists(self.deals_path):
+            with open(self.deals_path, "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+        return code, data, search_calls
+
+    # ---- 5,000원 필터 + 스키마 ----
+    def test_min_price_5000_filter_and_schema(self):
+        goldbox = goldbox_payload([
+            product("g-cheap", "4,900원 상품", 4900),
+            product("g-edge", "5,000원 상품", 5000),
+            product("g-ok", "6,000원 상품", 6000, rocket=True),
+        ])
+        search = {
+            "라면": search_payload([
+                product("s-cheap", "라면 4,999원", 4999),
+                product("s-edge", "라면 5,000원", 5000),
+                product("s-ok", "라면 7,000원", 7000, rocket=True),
+            ]),
+        }
+        code, data, _ = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "라면"})
+        self.assertEqual(code, 0)
+        ids = [d["id"] for d in data["deals"]]
+        # 골드박스는 (-할인율, 낮은 가격) 순 → 5,000원(g-edge)이 6,000원(g-ok)보다 먼저
+        self.assertEqual(ids, ["g-edge", "g-ok", "s-ok", "s-edge"])
+        self.assertEqual(data["min_price"], 5000)
+        self.assertEqual(data["source"], "coupang_partners_goldbox+search")
+        self.assertEqual(data["count"], 4)
+        required = {
+            "id", "title", "image", "price", "original_price", "discount_rate",
+            "category", "rocket", "rocket_fresh", "free_shipping", "badge",
+            "is_new", "url", "source", "keyword",
+        }
+        for deal in data["deals"]:
+            self.assertTrue(required.issubset(deal.keys()), deal.keys())
+            self.assertGreaterEqual(deal["price"], 5000)
+            # 할인율·원가를 지어내지 않는다
+            self.assertEqual(deal["original_price"], deal["price"])
+            self.assertEqual(deal["discount_rate"], 0)
+        by_id = {d["id"]: d for d in data["deals"]}
+        self.assertEqual(by_id["g-ok"]["source"], "goldbox")
+        self.assertEqual(by_id["g-ok"]["badge"], "골드박스")
+        self.assertEqual(by_id["s-ok"]["source"], "search")
+        self.assertEqual(by_id["s-ok"]["keyword"], "라면")
+        self.assertEqual(by_id["s-ok"]["badge"], "")
+        self.assertEqual(by_id["s-ok"]["category"], "식품")
+
+    # ---- 중복 제거 + 로켓배송 우선 + round-robin ----
+    def test_dedupe_rocket_first_and_round_robin(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        search = {
+            "닭가슴살": search_payload([
+                product("G1", "골드박스와 중복", 9000),
+                product("A1", "닭가슴살 일반", 8000),
+                product("A2", "닭가슴살 로켓", 8500, rocket=True),
+                product("A3", "닭가슴살 3", 8800),
+            ]),
+            "밀키트": search_payload([
+                product("B1", "밀키트 1", 7000),
+                product("B2", "밀키트 2", 7500),
+                product("A1", "다른 키워드 중복", 8000),
+            ]),
+            "라면": search_payload([product("C1", "라면 1", 6000)]),
+        }
+        code, data, _ = self.run_main(goldbox, search, {
+            "DEAL_KEYWORDS": "닭가슴살,밀키트,라면", "DEAL_MAX_DEALS": "6",
+        })
+        self.assertEqual(code, 0)
+        ids = [d["id"] for d in data["deals"]]
+        # 골드박스 먼저 → 1라운드(A2 로켓 우선, B1, C1) → 2라운드(A1, B2)
+        self.assertEqual(ids, ["G1", "A2", "B1", "C1", "A1", "B2"])
+        # 중복(G1·A1)은 각각 한 번만
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(data["count"], 6)
+
+    def test_max_deals_cap(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        search = {
+            "k1": search_payload([product("X1", "k1 상품", 6000), product("X2", "k1 상품2", 6100)]),
+            "k2": search_payload([product("Y1", "k2 상품", 7000), product("Y2", "k2 상품2", 7100)]),
+        }
+        code, data, _ = self.run_main(goldbox, search, {
+            "DEAL_KEYWORDS": "k1,k2", "DEAL_MAX_DEALS": "3",
+        })
+        self.assertEqual(code, 0)
+        self.assertEqual([d["id"] for d in data["deals"]], ["G1", "X1", "Y1"])
+        self.assertEqual(data["count"], 3)
+
+    def test_default_cap_is_60(self):
+        goldbox = goldbox_payload([product("G%d" % i, "골드박스 %d" % i, 9000) for i in range(5)])
+        keywords = ["k1", "k2", "k3", "k4", "k5", "k6"]
+        search = {}
+        for kw in keywords:
+            search[kw] = search_payload([
+                product("%s-%d" % (kw, i), "%s 상품 %d" % (kw, i), 6000) for i in range(10)
+            ])
+        code, data, _ = self.run_main(goldbox, search, {"DEAL_KEYWORDS": ",".join(keywords)})
+        self.assertEqual(code, 0)
+        self.assertEqual(data["count"], 60)
+        self.assertEqual(len(data["deals"]), 60)
+        self.assertEqual(len(set(d["id"] for d in data["deals"])), 60)
+        # 골드박스 5개 먼저
+        self.assertEqual([d["id"] for d in data["deals"][:5]], ["G0", "G1", "G2", "G3", "G4"])
+
+    # ---- 부분 실패 방어 ----
+    def test_keyword_failure_keeps_goldbox_and_other_keywords(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        search = {
+            "k1": RuntimeError("Coupang API HTTP 429: Too Many Requests"),
+            "k2": search_payload([product("B1", "k2 상품", 7000)]),
+            "k3": RuntimeError("Coupang API request failed: timed out"),
+            "k4": search_payload([product("D1", "k4 상품", 7500)]),
+        }
+        code, data, calls = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "k1,k2,k3,k4"})
+        self.assertEqual(code, 0)
+        self.assertEqual([d["id"] for d in data["deals"]], ["G1", "B1", "D1"])
+        self.assertEqual(data["source"], "coupang_partners_goldbox+search")
+        # 키워드 요청 사이 0.5초 sleep (4개 키워드 → 3회)
+        self.assertEqual(self.sleeps, [0.5, 0.5, 0.5])
+        self.assertEqual([c[0] for c in calls], ["k1", "k2", "k3", "k4"])
+        self.assertTrue(all(c[1] == 10 for c in calls))
+
+    def test_all_keyword_fail_keeps_goldbox_only(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        search = {
+            "k1": RuntimeError("Coupang API HTTP 429"),
+            "k2": {"rCode": 429, "rMessage": "rate limited"},
+        }
+        code, data, _ = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "k1,k2"})
+        self.assertEqual(code, 0)
+        self.assertEqual([d["id"] for d in data["deals"]], ["G1"])
+        self.assertEqual(data["source"], "coupang_partners_goldbox")
+
+    def test_goldbox_failure_still_uses_keywords(self):
+        goldbox = RuntimeError("Coupang API HTTP 500")
+        search = {"k1": search_payload([product("S1", "k1 상품", 6500)])}
+        code, data, _ = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "k1"})
+        self.assertEqual(code, 0)
+        self.assertEqual([d["id"] for d in data["deals"]], ["S1"])
+        self.assertEqual(data["source"], "coupang_partners_search")
+
+    def test_all_failed_keeps_existing_file(self):
+        with open(self.deals_path, "w", encoding="utf-8") as handle:
+            json.dump({"mode": "live", "count": 0, "deals": []}, handle)
+        goldbox = RuntimeError("Coupang API HTTP 500")
+        search = {"k1": RuntimeError("Coupang API HTTP 500")}
+        code, data, _ = self.run_main(goldbox, search, {"DEAL_KEYWORDS": "k1"})
+        self.assertEqual(code, 1)
+        self.assertEqual(data["deals"], [])
+
+    # ---- env 처리 ----
+    def test_legacy_workflow_env_is_ignored(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 6000)])
+        keywords = ["k1", "k2", "k3", "k4", "k5", "k6", "k7"]
+        search = {}
+        for kw in keywords:
+            search[kw] = search_payload([
+                product("%s-%d" % (kw, i), "%s 상품 %d" % (kw, i), 5500) for i in range(10)
+            ])
+        code, data, _ = self.run_main(goldbox, search, {
+            # 옛 워크플로가 넘기던 값 (10000원 / 30개)
+            "MIN_PRICE": "10000",
+            "MAX_DEALS": "30",
+            "DEAL_KEYWORDS": ",".join(keywords),
+        })
+        self.assertEqual(code, 0)
+        self.assertEqual(data["min_price"], 5000)   # 10000 이 무시됨
+        self.assertEqual(data["count"], 60)         # 30 이 무시됨 (기본 60)
+        self.assertTrue(any(d["price"] == 5500 for d in data["deals"]))
+
+    def test_new_env_overrides(self):
+        goldbox = goldbox_payload([product("G1", "골드박스 상품", 9000)])
+        search = {
+            "k1": search_payload([
+                product("X1", "k1 7000", 7000),
+                product("X2", "k1 9000", 9000),
+            ]),
+            "k2": search_payload([product("Y1", "k2 8000", 8000)]),
+            "k3": search_payload([product("Z1", "k3 8500", 8500)]),
+        }
+        code, data, calls = self.run_main(goldbox, search, {
+            "DEAL_KEYWORDS": " k1 , k2 , k3 ",
+            "DEAL_MIN_PRICE": "8000",
+            "DEAL_MAX_DEALS": "3",
+        })
+        self.assertEqual(code, 0)
+        self.assertEqual(data["min_price"], 8000)
+        self.assertEqual(data["count"], 3)
+        # 8,000원 미만(X1)은 제외되고, 골드박스 → k1 → k2 순으로 채워짐
+        self.assertEqual([d["id"] for d in data["deals"]], ["G1", "X2", "Y1"])
+        self.assertEqual([c[0] for c in calls], ["k1", "k2", "k3"])
+
+    def test_no_keys_exits_zero_without_touching_file(self):
+        env = {"COUPANG_ACCESS_KEY": "", "COUPANG_SECRET_KEY": ""}
+        with mock.patch.dict(os.environ, env, clear=True):
+            code = self.mod.main()
+        self.assertEqual(code, 0)
+        self.assertFalse(os.path.exists(self.deals_path))
+
+    def test_default_keywords(self):
+        self.assertEqual(
+            list(self.mod.DEFAULT_KEYWORDS),
+            ["닭가슴살", "밀키트", "간식", "라면", "생수", "에어프라이어", "텀블러", "가습기"],
+        )
+        self.assertEqual(self.mod.DEFAULT_MIN_PRICE, 5000)
+        self.assertEqual(self.mod.DEFAULT_MAX_DEALS, 60)
+
+
+if __name__ == "__main__":
+    unittest.main()
