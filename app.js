@@ -97,7 +97,8 @@
       kakaoOpenChatUrl: '',
       telegramChannelUrl: '',
       museUrl: '',
-      influencerUrl: ''
+      influencerUrl: '',
+      appUrl: ''
     }
   };
 
@@ -659,6 +660,7 @@
         state.config.telegramChannelUrl = validHttpUrl(data.telegramChannelUrl);
         state.config.museUrl = validHttpUrl(data.museUrl);
         state.config.influencerUrl = validHttpUrl(data.influencerUrl);
+        state.config.appUrl = validHttpUrl(data.appUrl);
         syncPicksTab();
         syncInfluencerTab();
       })
@@ -757,15 +759,20 @@
     openModal(notifyModalHtml());
   });
 
-  /* 상단 뒤로가기(웹뷰 물리키 대응): 이전 히스토리가 있으면 history.back(), 없으면 추천상품 모음집(museUrl)로 이동 */
+  /* 상단 뒤로가기(웹뷰 물리키 대응): history.back() 우선, 실패/히스토리 없으면 식단선생 페이지로 폴백 */
   if (els.backBtn) {
     els.backBtn.addEventListener('click', function () {
-      if (window.history.length > 1 && document.referrer) {
+      var fallbackUrl = state.config.appUrl || './mealmaster-app.html';
+      var beforeHref = window.location.href;
+      if (window.history.length > 1) {
         window.history.back();
-      } else if (state.config.museUrl) {
-        window.location.href = state.config.museUrl;
+        setTimeout(function () {
+          if (window.location.href === beforeHref) {
+            window.location.href = fallbackUrl;
+          }
+        }, 350);
       } else {
-        window.history.back();
+        window.location.href = fallbackUrl;
       }
     });
   }
