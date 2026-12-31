@@ -1,5 +1,5 @@
 /* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·config.json 네트워크 우선) */
-var CACHE_NAME = 'mealmaster-hotdeal-v13';
+var CACHE_NAME = 'mealmaster-hotdeal-v14';
 var SHELL_ASSETS = [
   './',
   './index.html',

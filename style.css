@@ -1162,11 +1162,6 @@ a.channel-btn.telegram {
   color: #fff;
   box-shadow: 0 4px 12px rgba(42, 171, 238, .28);
 }
-a.channel-btn.youtube {
-  background: #f61c0d;
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(246, 28, 13, .28);
-}
 a.channel-btn:hover { transform: translateY(-1px); filter: brightness(1.02); }
 a.channel-btn:active { transform: scale(.99); }
 .channel-btn.is-soon {
