@@ -1,9 +1,10 @@
+
 name: Update hot deals
 
 on:
   schedule:
-    # 하루 3회 · KST 08:00 / 12:00 / 18:00 (UTC 23:00 / 03:00 / 09:00)
-    - cron: "*/30 * * * *"
+    # 매시 7분·37분 (GitHub 정각 피크 지연 회피 · 골드박스 30분 / 키워드 1시간 분리)
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,25 +21,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Fetch Coupang goldbox deals
+      - name: Fetch Coupang deals
         env:
           COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
           COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MIN_PRICE: "10000"
-          MAX_DEALS: "30"
           SUB_ID: mealmaster_hotdeal
         run: python3 scripts/fetch_coupang_deals.py
 
       - name: Commit and push updated deals.json
         run: |
           if git diff --quiet -- data/deals.json data/price_history.json; then
-            echo "No changes in data/deals.json"
+            echo "No changes in data files"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/deals.json data/price_history.json
-          git commit -m "chore: update Coupang goldbox deals ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git commit -m "chore: update Coupang deals ($(date -u +'%Y-%m-%d %H:%M UTC'))"
           git push
