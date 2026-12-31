@@ -9,7 +9,7 @@
   var DEALS_URL = 'data/deals.json';
   var CONFIG_URL = 'data/config.json';
 
-  var CATEGORIES = ['전체', '식품', '주방가전', '생활가전', '로켓프레시', '기타'];
+  var CATEGORIES = ['전체', '골드박스', '로켓배송', '키워드 인기', '식품', '주방가전', '생활가전', '로켓프레시', '기타'];
   var CATEGORY_EMOJI = {
     '전체': '🔥',
     '식품': '🍎',
@@ -35,7 +35,7 @@
     },
     {
       key: 'latest',
-      title: '최신 딜',
+      title: '최신 핫딜',
       match: function () { return true; }
     },
     {
@@ -205,6 +205,9 @@
 
   function matchesCategory(deal, category) {
     if (category === '전체') return true;
+    if (category === '골드박스') return deal.source === 'goldbox' || deal.badge === '골드박스';
+    if (category === '로켓배송') return deal.rocket === true;
+    if (category === '키워드 인기') return deal.source === 'search';
     if (category === '로켓프레시') return deal.rocketFresh || deal.category === '로켓프레시';
     if (category === '식품') return deal.category === '식품' || deal.category === '로켓프레시';
     return deal.category === category;
