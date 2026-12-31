@@ -457,87 +457,33 @@ img { display: block; max-width: 100%; }
   background: #ffe9db;
 }
 
-/* ---------- Influencer store banner ---------- */
-.influencer-banner { margin-bottom: 14px; }
-.influencer-banner[hidden] { display: none; }
-
-.infl-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 12px 11px 13px;
-  border: 1px solid #ffd6bf;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #fffaf6 0%, #fff0e3 100%);
-  box-shadow: 0 3px 10px rgba(140, 30, 0, .07);
-  color: var(--ink);
-  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
-}
-.infl-card:hover {
-  transform: translateY(-1px);
-  border-color: #ffc3a3;
-  box-shadow: 0 6px 14px rgba(140, 30, 0, .11);
-}
-.infl-card:active { transform: scale(.995); }
-
-.infl-ico {
+/* ---------- Header YouTube button (제목 옆) ---------- */
+.yt-btn {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #ffe0cc, 0 2px 5px rgba(140, 30, 0, .08);
-  font-size: 18px;
-  line-height: 1;
-}
-
-.infl-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.infl-title {
-  font-size: 12.5px;
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  color: #b3341a;
-  word-break: keep-all;
-}
-.infl-handle { font-weight: 700; color: #c4623f; white-space: nowrap; }
-
-.infl-sub {
-  font-size: 11px;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: #9a6a55;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.infl-cta {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 8px 11px;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px 0 8px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ff8a1f, #ff4a2e);
+  background: #ff0000;
   color: #fff;
   font-size: 11.5px;
   font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1;
-  letter-spacing: -0.01em;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(255, 90, 42, .28);
+  box-shadow: 0 2px 6px rgba(255, 0, 0, .26);
+  transition: transform .12s ease, filter .15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
+.yt-btn[hidden] { display: none; }
+.yt-btn:hover { filter: brightness(1.06); }
+.yt-btn:active { transform: scale(.96); }
+.yt-btn:focus-visible { outline: 2px solid #ff0000; outline-offset: 2px; }
+.yt-btn .yt-ico { flex: none; display: block; }
+.yt-btn .yt-label { display: inline-block; }
 
 /* ---------- Controls: search + chips ---------- */
 .controls { margin-bottom: 14px; }
@@ -1014,7 +960,8 @@ img { display: block; max-width: 100%; }
   text-decoration: none;
   transition: color .15s ease;
 }
-.tab span { line-height: 1; }
+.tab span { line-height: 1; white-space: nowrap; }
+.tab .tab-emoji { white-space: nowrap; }
 .tab:hover { color: #ff8a5c; }
 .tab.is-active { color: var(--coral-strong); font-weight: 800; }
 .tab.is-active svg { filter: drop-shadow(0 2px 4px rgba(255, 90, 42, .30)); }
@@ -1162,11 +1109,6 @@ a.channel-btn.telegram {
   color: #fff;
   box-shadow: 0 4px 12px rgba(42, 171, 238, .28);
 }
-a.channel-btn.youtube {
-  background: #f61c0d;
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(246, 28, 13, .28);
-}
 a.channel-btn:hover { transform: translateY(-1px); filter: brightness(1.02); }
 a.channel-btn:active { transform: scale(.99); }
 .channel-btn.is-soon {
@@ -1272,6 +1214,12 @@ a.modal-btn { text-decoration: none; }
   }
 }
 
+/* ---------- Phones: 유튜브 버튼을 아이콘 전용으로 (제목 말줄임 방지) ---------- */
+@media (max-width: 420px) {
+  .yt-btn { width: 30px; padding: 0; gap: 0; }
+  .yt-btn .yt-label { display: none; }
+}
+
 /* ---------- Small phones ---------- */
 @media (max-width: 380px) {
   .content { padding-left: 12px; padding-right: 12px; }
@@ -1284,14 +1232,11 @@ a.modal-btn { text-decoration: none; }
   .brand-flame { font-size: 19px; }
   .notify-btn { gap: 4px; padding: 7px 10px; font-size: 12px; }
   .notify-btn .ico-bell { width: 15px; height: 15px; }
+  .tab { font-size: 10.5px; letter-spacing: -0.03em; }
   .hero-brand-badge { font-size: 10px; gap: 4px; padding: 2px 7px 2px 2px; }
   .hero-brand-avatar { width: 22px; height: 22px; }
   .hero-watermark { width: 140px; height: 140px; }
   .hero-card { column-gap: 10px; padding: 14px 12px 14px 14px; }
-  .infl-card { gap: 8px; padding: 10px 10px 10px 11px; }
-  .infl-ico { width: 32px; height: 32px; font-size: 16px; }
-  .infl-title { font-size: 11.5px; }
-  .infl-cta { padding: 7px 9px; font-size: 11px; }
   .hero-media { width: 92px; height: 92px; }
   .hero-title { font-size: 14px; }
   .hero-price-box { gap: 5px; padding: 4px 9px 4px 4px; }

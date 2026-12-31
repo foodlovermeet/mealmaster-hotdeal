@@ -58,7 +58,6 @@
   var els = {
     sampleBanner: document.getElementById('sampleBanner'),
     heroSection: document.getElementById('heroSection'),
-    influencerBanner: document.getElementById('influencerBanner'),
     searchInput: document.getElementById('searchInput'),
     searchClear: document.getElementById('searchClear'),
     categoryChips: document.getElementById('categoryChips'),
@@ -75,6 +74,7 @@
     retryBtn: document.getElementById('retryBtn'),
     updatedAt: document.getElementById('updatedAt'),
     notifyBtn: document.getElementById('notifyBtn'),
+    youtubeBtn: document.getElementById('youtubeBtn'),
     backBtn: document.getElementById('backBtn'),
     tabbar: document.querySelector('.tabbar'),
     picksTab: document.getElementById('picksTab'),
@@ -405,27 +405,6 @@
       '</a>';
   }
 
-  /* ---------- rendering: influencer store banner ---------- */
-
-  function renderInfluencerBanner() {
-    var url = state.config.influencerUrl;
-    if (!url) {
-      els.influencerBanner.hidden = true;
-      els.influencerBanner.innerHTML = '';
-      return;
-    }
-    els.influencerBanner.innerHTML =
-      '<a class="infl-card" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-label="식단선생 쿠팡 인플루언서 스토어 (allmasterkor) 바로가기">' +
-        '<span class="infl-ico" aria-hidden="true">✨</span>' +
-        '<span class="infl-text">' +
-          '<span class="infl-title">식단선생 쿠팡 인플루언서 스토어 <span class="infl-handle">(allmasterkor)</span></span>' +
-          '<span class="infl-sub">식단선생이 고른 상품을 한곳에서</span>' +
-        '</span>' +
-        '<span class="infl-cta">바로가기 <span aria-hidden="true">→</span></span>' +
-      '</a>';
-    els.influencerBanner.hidden = false;
-  }
-
   /* ---------- rendering: view switch (sections ↔ filtered grid) ---------- */
 
   function renderView() {
@@ -435,7 +414,6 @@
       els.searchResults.hidden = true;
       els.sections.hidden = true;
       els.heroSection.hidden = true;
-      els.influencerBanner.hidden = true;
       els.emptyState.hidden = false;
       els.emptyTitle.textContent = '아직 준비된 핫딜이 없어요';
       els.emptyDesc.textContent = '조금 뒤에 다시 확인해 주세요.';
@@ -447,7 +425,6 @@
       els.searchResults.hidden = true;
       els.sections.hidden = false;
       els.heroSection.hidden = false;
-      els.influencerBanner.hidden = !state.config.influencerUrl;
       els.emptyState.hidden = true;
       els.resetSearchBtn.hidden = false;
       return;
@@ -455,7 +432,6 @@
 
     els.sections.hidden = true;
     els.heroSection.hidden = true;
-    els.influencerBanner.hidden = true;
 
     var q = state.query.trim();
     var results = state.deals.filter(function (d) {
@@ -506,7 +482,6 @@
     renderSampleBanner();
     renderChips();
     renderHero();
-    renderInfluencerBanner();
     renderSections();
     renderUpdatedAt();
     renderView();
@@ -525,7 +500,6 @@
     for (var i = 0; i < 6; i++) skeletons += skeletonCardHtml();
     els.heroSection.hidden = false;
     els.heroSection.innerHTML = '<div class="hero-skeleton skeleton-shimmer" aria-hidden="true"></div>';
-    els.influencerBanner.hidden = true;
     els.searchResults.hidden = true;
     els.emptyState.hidden = true;
     els.sections.hidden = false;
@@ -574,33 +548,16 @@
     '</div>';
   }
 
-  function youtubeChannelHtml(url) {
-    if (url) {
-      return '<a class="channel-btn youtube" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
-        '<span class="channel-icon" aria-hidden="true">📺</span>' +
-        '<span class="channel-label">식단선생 유튜브 채널 보기</span>' +
-        '<span class="channel-arrow" aria-hidden="true">→</span>' +
-      '</a>';
-    }
-    return '<div class="channel-btn youtube is-soon">' +
-      '<span class="channel-icon" aria-hidden="true">📺</span>' +
-      '<span class="channel-label">유튜브 채널 준비 중</span>' +
-      '<span class="soon-badge">준비 중</span>' +
-    '</div>';
-  }
-
   function notifyModalHtml() {
     var telegram = state.config.telegramChannelUrl;
-    var youtube = state.config.youtubeUrl;
     var note = telegram
-      ? '텔레그램 채널을 누르면 새 핫딜 알림을 바로 받고, 유튜브 채널에서 식단선생 영상도 만나 볼 수 있어요.'
-      : '텔레그램 자동 알림을 준비하고 있어요. 유튜브 채널에서 식단선생 영상은 바로 만나 볼 수 있어요.';
+      ? '텔레그램 채널을 누르면 새 핫딜이 올라올 때마다 가장 빠르게 알림을 받아 볼 수 있어요.'
+      : '텔레그램 자동 알림을 준비하고 있어요. 곧 이 버튼으로 채널에 바로 들어올 수 있어요.';
     return '' +
       '<h2 class="modal-title" id="modalTitle">🔔 알림받기</h2>' +
       '<p class="modal-sub">새 핫딜이 올라오면 가장 빠르게 받아 볼 수 있어요.</p>' +
       '<div class="channel-list">' +
         telegramChannelHtml(telegram) +
-        youtubeChannelHtml(youtube) +
       '</div>' +
       '<p class="modal-note">' + note + '</p>';
   }
@@ -661,10 +618,25 @@
         state.config.museUrl = validHttpUrl(data.museUrl);
         state.config.influencerUrl = validHttpUrl(data.influencerUrl);
         state.config.appUrl = validHttpUrl(data.appUrl);
+        syncYoutubeBtn();
         syncPicksTab();
         syncInfluencerTab();
       })
       .catch(function () { /* config.json is optional */ });
+  }
+
+  /* 제목 옆 유튜브 버튼: youtubeUrl 이 있으면 새 탭으로 바로 이동, 없으면 버튼 숨김 */
+  function syncYoutubeBtn() {
+    if (!els.youtubeBtn) return;
+    var url = state.config.youtubeUrl;
+    if (url) {
+      els.youtubeBtn.setAttribute('href', url);
+      els.youtubeBtn.setAttribute('target', '_blank');
+      els.youtubeBtn.setAttribute('rel', 'noopener noreferrer');
+      els.youtubeBtn.hidden = false;
+    } else {
+      els.youtubeBtn.hidden = true;
+    }
   }
 
   /* 추천상품 탭: museUrl 이 있으면 실제 링크(a[href])로 바로 새 탭 이동, 없으면 '#' 유지 → 클릭 시 안내 모달 */
@@ -699,7 +671,7 @@
 
   function influencerModalHtml() {
     return '' +
-      '<h2 class="modal-title" id="modalTitle">✨ 인플루언서</h2>' +
+      '<h2 class="modal-title" id="modalTitle">✨ 인플루언서딜</h2>' +
       '<p class="modal-sub">식단선생 쿠팡 인플루언서 스토어 링크를 준비 중이에요.</p>' +
       '<p class="modal-note">링크가 연결되면 이 탭에서 바로 새 창으로 이동할 수 있어요. 지금은 홈에서 핫딜을 먼저 만나 보세요.</p>';
   }
@@ -737,7 +709,6 @@
         els.emptyState.hidden = true;
         els.heroSection.hidden = true;
         els.heroSection.innerHTML = '';
-        els.influencerBanner.hidden = true;
         els.updatedAt.hidden = true;
         els.errorState.hidden = false;
       });
