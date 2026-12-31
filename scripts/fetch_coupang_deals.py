@@ -72,8 +72,11 @@ DISCLOSURE_LINE = (
 )
 # 단건 캡션 맨 아래 (확인 시각 + 와우·쿠폰 추가 할인 안내 + 짧은 제휴 안내)
 TELEGRAM_CAPTION_DISCLOSURE = "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
-# v31: 단건 캡션·아침 TOP 5 묶음 하단 1줄 — 와우·쿠폰 추가 할인 확인 유도
-TELEGRAM_WOW_HINT = "💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!"
+# v31: 단건 캡션·아침 TOP 5 묶음 하단 — 와우·쿠폰 추가 할인 확인 유도 (텔레그램 HTML blockquote 강조 박스)
+TELEGRAM_WOW_HINT = (
+    "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어</b> "
+    "파격적인 가격이 적용될 수 있으니 <b>꼭 확인해 보세요!</b></blockquote>"
+)
 # 야간 무음 전송: KST 22:00 ~ 07:59 는 disable_notification=true, 08:00 ~ 21:59 는 소리 켜기
 TELEGRAM_QUIET_START_HOUR = 22
 TELEGRAM_QUIET_END_HOUR = 8
@@ -881,7 +884,9 @@ def build_telegram_caption(deal, now=None):
         top_lines.append(lowest + "</b>")
     elif drop_pct > 0:
         top_lines.append("📉 <b>이전가 대비 -%d%% 하락!</b>" % drop_pct)
-    price_line = "💰 <b>%s</b>" % "{:,}원".format(price)
+    # 가격 줄: 가격 숫자를 굵게+밑줄로 강조하고, 로켓배송이면 와우가·아니면 쿠폰가 안내를 붙인다
+    price_hint = "와우가? ↓" if deal.get("rocket") else "쿠폰가? ↓"
+    price_line = "💰 <b><u>%s</u> (%s)</b>" % ("{:,}원".format(price), price_hint)
     if prev_price > price:
         price_line += " <s>%s</s>" % "{:,}원".format(prev_price)
 
@@ -946,7 +951,7 @@ def build_morning_digest(deals, now=None):
             title = title[:TELEGRAM_TITLE_LIMIT - 1] + "…"
         url = str(deal.get("url") or "").strip()
         price = "{:,}원".format(to_int(deal.get("price")))
-        lines.append("%d. %s — <b>%s</b>" % (index, html.escape(title), price))
+        lines.append("%d. %s — <b><u>%s</u></b>" % (index, html.escape(title), price))
         if url.startswith("http"):
             lines.append(html.escape(url))
     lines.append("")
