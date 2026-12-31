@@ -341,11 +341,11 @@
      한 구간 안에서는 ① 할인율 높은 순 → ② 골드박스 우선 → ③ 먼저 들어온 순.
      딜이 없는 구간은 그 줄을 건너뛰고, 고른 구간이 2개가 안 되면 전체 남은 딜에서 1개 보충한다. */
   var HERO_TIERS = [
-    { key: 'tier-100', label: '💎 10만원+', min: 100000, max: Infinity },
-    { key: 'tier-50', label: '🔥 5만원+', min: 50000, max: 100000 },
-    { key: 'tier-10', label: '⭐ 1만원+', min: 10000, max: 50000 }
+    { key: 'tier-100', icon: '💎', label: '10만원+', min: 100000, max: Infinity },
+    { key: 'tier-50', icon: '🔥', label: '5만원+', min: 50000, max: 100000 },
+    { key: 'tier-10', icon: '⭐', label: '1만원+', min: 10000, max: 50000 }
   ];
-  var HERO_FALLBACK_TIER = { key: 'tier-any', label: '🛍️ 오늘의 딜' };
+  var HERO_FALLBACK_TIER = { key: 'tier-any', icon: '🛍️', label: '오늘의 딜' };
 
   function heroSort(a, b) {
     return (b.discount - a.discount) ||
@@ -389,14 +389,11 @@
     var deal = row.deal;
     var discounted = deal.original > deal.price && deal.discount > 0;
     return '<a class="hero-row ' + row.tier.key + '" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(row.tier.label) + ' · ' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' 쿠팡에서 보기">' +
+        '<span class="hero-tier" aria-hidden="true">' + esc(row.tier.icon) + '</span>' +
         '<span class="hero-row-info">' +
-          '<span class="hero-row-badges">' +
-            '<span class="hero-tier">' + esc(row.tier.label) + '</span>' +
-            '<span class="hero-brand-badge"><img class="hero-brand-avatar" src="assets/mealmaster-avatar.jpg" alt="" width="16" height="16" loading="eager" decoding="async"><span>식단선생 PICK</span></span>' +
-          '</span>' +
           '<span class="hero-row-title">' + esc(deal.title) + '</span>' +
           '<span class="hero-price-row">' +
-            '<span class="hero-price-box">' +
+            '<span class="hero-price-box' + (discounted ? '' : ' no-discount') + '">' +
               (discounted ? '<span class="hero-discount">' + deal.discount + '%</span>' : '') +
               '<span class="hero-price">' + esc(formatPrice(deal.price)) + '</span>' +
             '</span>' +
