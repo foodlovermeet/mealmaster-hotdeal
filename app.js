@@ -140,12 +140,22 @@
     '로켓프레시': '🥬',
     '기타': '🧺'
   };
-  var SECTION_EMOJI = {
-    today: '⚡',
-    meatbox: '🥩',
-    snackbox: '🍜',
-    kitchenbox: '🍳',
-    living: '🧺'
+  /* v28: 하단 '카테고리' 탭 모달 — 상단 2줄 칩(CATEGORIES)과 같은 항목·개수·이모지 */
+  var CAT_PICK_EMOJI = {
+    all: '🏷️',
+    liked: '❤️',
+    goldbox: '⚡',
+    rocket: '🚀',
+    search: '🔥',
+    fresh: '🥬',
+    meat: '🥩',
+    seafood: '🐟',
+    meal: '🍲',
+    snack: '🍜',
+    drink: '💧',
+    kitchen: '🍳',
+    appliance: '🔌',
+    etc: '🧺'
   };
 
   /* 골드박스(오늘의 특가) 판별 — '오늘의 특가' 칩·섹션 공용 기준 */
@@ -983,20 +993,44 @@
       '<p class="modal-note">' + note + '</p>';
   }
 
+  /* v28: 하단 '카테고리' 탭 모달 — 상단 2줄 칩(CATEGORIES)과 100% 동일한 항목·개수로 필터한다.
+     ① '특가 · 배송' = row 'filter' (찜함은 1개 이상일 때만) ② '품목별' = row 'category' (0개면 자동 숨김).
+     항목을 누르면 data-cat-pick → state.category 적용 → render → 모달 닫기 → 맨 위로 스크롤. */
   function sectionModalHtml() {
-    var rows = SECTIONS.map(function (sec) {
-      var count = sectionDeals(sec.key).length;
-      if (!count) return '';
-      var expanded = Boolean(state.expanded[sec.key]);
-      return '<button class="cat-item' + (expanded ? ' is-active' : '') + '" type="button" data-sec-jump="' + sec.key + '">' +
-        '<span><span class="cat-emoji" aria-hidden="true">' + (SECTION_EMOJI[sec.key] || '🏷️') + '</span>' + esc(sec.title) + '</span>' +
-        '<span class="cat-meta">' + count + '개' + (expanded ? ' <span class="cat-check" aria-hidden="true">✓</span>' : '') + '</span>' +
+    var q = state.query.trim();
+    function countOf(cat) {
+      return state.deals.filter(function (d) {
+        return cat.match(d) && matchesQuery(d, q);
+      }).length;
+    }
+    function itemHtml(cat, count) {
+      var active = state.category === cat.label;
+      var labelText = cat.id === 'liked' ? cat.label.replace(/^[^가-힣A-Za-z0-9]+/, '') : cat.label;
+      return '<button class="cat-item' + (active ? ' is-active' : '') + '" type="button" data-cat-pick="' + esc(cat.label) + '"' + (active ? ' aria-current="true"' : '') + '>' +
+        '<span><span class="cat-emoji" aria-hidden="true">' + (CAT_PICK_EMOJI[cat.id] || '🏷️') + '</span>' + esc(labelText) + '</span>' +
+        '<span class="cat-meta">' + count + '개' + (active ? ' <span class="cat-check" aria-hidden="true">✓</span>' : '') + '</span>' +
       '</button>';
-    }).join('');
+    }
+    function groupHtml(rowKey, title, hideEmpty) {
+      var rows = '';
+      CATEGORIES.forEach(function (cat) {
+        if (cat.row !== rowKey) return;
+        var count = countOf(cat);
+        if (cat.id === 'liked' && count < 1) return;
+        if (hideEmpty && count < 1) return;
+        rows += itemHtml(cat, count);
+      });
+      if (!rows) return '';
+      return '<section class="cat-group" data-cat-group="' + rowKey + '">' +
+        '<h3 class="cat-group-title">' + esc(title) + '</h3>' +
+        '<div class="cat-list">' + rows + '</div>' +
+      '</section>';
+    }
     return '' +
       '<h2 class="modal-title" id="modalTitle">카테고리</h2>' +
-      '<p class="modal-sub">보고 싶은 섹션으로 바로 이동해서 펼쳐 볼 수 있어요.</p>' +
-      '<div class="cat-list">' + rows + '</div>';
+      '<p class="modal-sub">보고 싶은 특가·품목을 골라 바로 모아 볼 수 있어요.</p>' +
+      groupHtml('filter', '특가 · 배송', false) +
+      groupHtml('category', '품목별', true);
   }
 
   function picksModalHtml() {
@@ -1183,16 +1217,17 @@
   });
 
   els.modalBody.addEventListener('click', function (e) {
-    var jumpBtn = e.target.closest('[data-sec-jump]');
-    if (jumpBtn) {
-      var key = jumpBtn.getAttribute('data-sec-jump');
-      if (isFiltering()) resetFilters(false);
-      state.expanded[key] = true;
-      renderSections();
-      closeModal();
-      var secEl = els.sections.querySelector('.section[data-sec="' + key + '"]');
-      if (secEl && secEl.scrollIntoView) {
-        secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    /* v28: 카테고리 모달 항목 선택 → 해당 카테고리 필터 적용 → 모달 닫기 → 목록 맨 위로 */
+    var pickBtn = e.target.closest('[data-cat-pick]');
+    if (pickBtn) {
+      var pickKey = pickBtn.getAttribute('data-cat-pick');
+      var pickCat = findCategory(pickKey);
+      if (pickCat) {
+        state.category = pickCat.label;
+        closeModal();
+        renderChips();
+        renderView();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
       return;
     }
@@ -1325,7 +1360,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v27',
+      version: 'v28',
       computeUnitPrice: computeUnitPrice,
       formatClockKst: formatClockKst
     };
