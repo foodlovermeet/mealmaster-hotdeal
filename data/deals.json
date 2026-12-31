@@ -1,6 +1,6 @@
 {
   "mode": "live",
-  "updated_at": "2027-01-01T05:30:44+09:00",
+  "updated_at": "2027-01-01T05:40:26+09:00",
   "searchUpdatedAt": "2026-12-31T20:30:44+00:00",
   "source": "coupang_partners_goldbox+search",
   "sub_id": "mealmaster_hotdeal",
@@ -10,7 +10,7 @@
     {
       "id": "6131560742",
       "title": "신지모루 풀커버 하이브리드 강화유리 액정보호필름 2매입",
-      "image": "https://img4c.coupangcdn.com/image/vendor_inventory/9520/4dcc37cf5ab334d6245b84c2ef5492a0c7bed277fc8fc12b610b29491568.jpg",
+      "image": "https://static.coupangcdn.com/image/vendor_inventory/9520/4dcc37cf5ab334d6245b84c2ef5492a0c7bed277fc8fc12b610b29491568.jpg",
       "price": 8930,
       "original_price": 8930,
       "discount_rate": 0,
@@ -27,7 +27,7 @@
     {
       "id": "7140861339",
       "title": "허이펑 스리라차 핫 칠리 시즈닝",
-      "image": "https://image15.coupangcdn.com/image/retail/images/406134798422769-71895e31-3a41-4339-a5fd-74390c626d49.jpg",
+      "image": "https://img5c.coupangcdn.com/image/retail/images/406134798422769-71895e31-3a41-4339-a5fd-74390c626d49.jpg",
       "price": 9220,
       "original_price": 9220,
       "discount_rate": 0,
@@ -44,7 +44,7 @@
     {
       "id": "188227098",
       "title": "코멧 오리지널 유아용 아기물티슈 캡형",
-      "image": "https://image12.coupangcdn.com/image/retail/images/44344613265746-312dd5ae-8844-4536-80c8-4110a24dd8c8.jpg",
+      "image": "https://image8.coupangcdn.com/image/retail/images/44344613265746-312dd5ae-8844-4536-80c8-4110a24dd8c8.jpg",
       "price": 10890,
       "original_price": 10890,
       "discount_rate": 0,
@@ -61,7 +61,7 @@
     {
       "id": "9091557836",
       "title": "[로켓프레시] 만능 큐브 삼겹살 (냉동)",
-      "image": "https://static.coupangcdn.com/image/rs_quotation_api/36lmymoq/161a82cb3cbf43b9803141b634ca7327.jpg",
+      "image": "https://image5.coupangcdn.com/image/rs_quotation_api/36lmymoq/161a82cb3cbf43b9803141b634ca7327.jpg",
       "price": 11190,
       "original_price": 11190,
       "discount_rate": 0,
@@ -71,14 +71,14 @@
       "free_shipping": false,
       "badge": "골드박스",
       "is_new": false,
-      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=9091557836&itemId=26718571853&vendorItemId=93690151390&traceid=V0-143-d3e35dd05d3f90a6&pt=0&slot=12",
+      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=9091557836&itemId=26718571853&vendorItemId=93690151390&traceid=V0-143-d3e35dd05d3f90a6&pt=0&slot=11",
       "source": "goldbox",
       "keyword": ""
     },
     {
       "id": "5079579477",
       "title": "사이오스 올레오 크림 염모제",
-      "image": "https://image5.coupangcdn.com/image/retail/images/142235243373680-6cf528da-0c17-4d1c-a6c4-02dde3065966.jpg",
+      "image": "https://img4a.coupangcdn.com/image/retail/images/142235243373680-6cf528da-0c17-4d1c-a6c4-02dde3065966.jpg",
       "price": 13300,
       "original_price": 13300,
       "discount_rate": 0,
@@ -95,7 +95,7 @@
     {
       "id": "6612343792",
       "title": "르샤트라1802 인퓨전 초고농축 실내건조 섬유유연제 피오니부케향 리필",
-      "image": "https://image8.coupangcdn.com/image/retail/images/634635959411553-3d0b19cf-3236-4081-95ce-10eb3b12aa37.png",
+      "image": "https://static.coupangcdn.com/image/retail/images/634635959411553-3d0b19cf-3236-4081-95ce-10eb3b12aa37.png",
       "price": 15900,
       "original_price": 15900,
       "discount_rate": 0,
@@ -112,7 +112,7 @@
     {
       "id": "7679943903",
       "title": "델포유 오븐에 구운 십센치 파운드 케이크 50g",
-      "image": "https://image4.coupangcdn.com/image/vendor_inventory/ac64/8fc3231c6713ce3f7f7cf59723d5e009d149d64ea0d0d8bb9d48894d9606.jpg",
+      "image": "https://img2c.coupangcdn.com/image/vendor_inventory/ac64/8fc3231c6713ce3f7f7cf59723d5e009d149d64ea0d0d8bb9d48894d9606.jpg",
       "price": 16900,
       "original_price": 16900,
       "discount_rate": 0,
@@ -129,7 +129,7 @@
     {
       "id": "7925691039",
       "title": "완전두유 검은콩 17곡 고칼슘",
-      "image": "https://image14.coupangcdn.com/image/retail/images/317162269483160-4890680e-57f9-4445-a75e-aedb4ca9e4c9.jpg",
+      "image": "https://static.coupangcdn.com/image/retail/images/317162269483160-4890680e-57f9-4445-a75e-aedb4ca9e4c9.jpg",
       "price": 23900,
       "original_price": 23900,
       "discount_rate": 0,
@@ -146,7 +146,7 @@
     {
       "id": "9312685816",
       "title": "QCY 오픈형 블루투스 이어폰",
-      "image": "https://image8.coupangcdn.com/image/retail/images/2026/03/03/18/8/e582b879-b977-4a51-9cc1-524d2b0be0a3.jpg",
+      "image": "https://image7.coupangcdn.com/image/retail/images/2026/03/03/18/8/e582b879-b977-4a51-9cc1-524d2b0be0a3.jpg",
       "price": 42800,
       "original_price": 42800,
       "discount_rate": 0,
@@ -156,14 +156,14 @@
       "free_shipping": false,
       "badge": "골드박스",
       "is_new": false,
-      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=9312685816&itemId=27596034576&vendorItemId=94916737408&traceid=V0-143-34f33e503c2da869&pt=0&slot=1",
+      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=9312685816&itemId=27596034576&vendorItemId=94916737408&traceid=V0-143-34f33e503c2da869&pt=0&slot=2",
       "source": "goldbox",
       "keyword": ""
     },
     {
       "id": "8886184297",
       "title": "키루에 의자 컴퓨터의자 책상의자 사무용의자푹신한 메쉬 의자",
-      "image": "https://image3.coupangcdn.com/image/vendor_inventory/e640/047cb913ccc10471a11c87c88e00f76ac4420c0ca995314490ef4290e6f2.jpg",
+      "image": "https://image4.coupangcdn.com/image/vendor_inventory/e640/047cb913ccc10471a11c87c88e00f76ac4420c0ca995314490ef4290e6f2.jpg",
       "price": 45200,
       "original_price": 45200,
       "discount_rate": 0,
@@ -180,7 +180,7 @@
     {
       "id": "9644084272",
       "title": "휘슬러 인덕션 시아믹 세라믹 팬 세트 2종",
-      "image": "https://image7.coupangcdn.com/image/retail/images/2026/07/10/15/1/fcaf9ef3-16e0-48da-bf59-70e80bf40442.jpg",
+      "image": "https://img1c.coupangcdn.com/image/retail/images/2026/07/10/15/1/fcaf9ef3-16e0-48da-bf59-70e80bf40442.jpg",
       "price": 59900,
       "original_price": 59900,
       "discount_rate": 0,
@@ -190,14 +190,14 @@
       "free_shipping": false,
       "badge": "골드박스",
       "is_new": false,
-      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=9644084272&itemId=28819240728&vendorItemId=95754016294&traceid=V0-143-d2917620aa8b90ec&pt=0&slot=16",
+      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=9644084272&itemId=28819240728&vendorItemId=95754016294&traceid=V0-143-d2917620aa8b90ec&pt=0&slot=15",
       "source": "goldbox",
       "keyword": ""
     },
     {
       "id": "9472528377",
       "title": "물 한방울넣지 않은 제주 당근 주스 100%착즙",
-      "image": "https://image8.coupangcdn.com/image/vendor_inventory/image_audit/stage/manual/cf41f89993c23eb3acbe620e8c096461d8aa3e72f0981aa59d4abe19d4f8_1779079309171.jpg",
+      "image": "https://image5.coupangcdn.com/image/vendor_inventory/image_audit/stage/manual/cf41f89993c23eb3acbe620e8c096461d8aa3e72f0981aa59d4abe19d4f8_1779079309171.jpg",
       "price": 61000,
       "original_price": 61000,
       "discount_rate": 0,
@@ -214,7 +214,7 @@
     {
       "id": "8074429608",
       "title": "브라이튼 셀본 확장형 캐리어 20인치 24인치 28인치",
-      "image": "https://image11.coupangcdn.com/image/retail/images/2026/03/12/11/7/15ff33df-5112-487b-a684-9674cf7ed1c8.jpg",
+      "image": "https://image5.coupangcdn.com/image/retail/images/2026/03/12/11/7/15ff33df-5112-487b-a684-9674cf7ed1c8.jpg",
       "price": 74900,
       "original_price": 74900,
       "discount_rate": 0,
@@ -231,7 +231,7 @@
     {
       "id": "7683618263",
       "title": "쿠첸 마이컴 크리미 미니 밥솥 3~4인용",
-      "image": "https://img1a.coupangcdn.com/image/vendor_inventory/42d3/91841793bc79314fee702fa5e4cc00806c0af402f31ba4ad3c388c96d8b8.jpg",
+      "image": "https://image1.coupangcdn.com/image/vendor_inventory/42d3/91841793bc79314fee702fa5e4cc00806c0af402f31ba4ad3c388c96d8b8.jpg",
       "price": 75050,
       "original_price": 75050,
       "discount_rate": 0,
@@ -248,7 +248,7 @@
     {
       "id": "7119257775",
       "title": "윤도자기 순백 6인 식기 홈세트 37p",
-      "image": "https://image11.coupangcdn.com/image/retail/images/247498519637391-3189fe3e-35dc-4c3c-b733-d818c4745319.jpg",
+      "image": "https://image6.coupangcdn.com/image/retail/images/247498519637391-3189fe3e-35dc-4c3c-b733-d818c4745319.jpg",
       "price": 169000,
       "original_price": 169000,
       "discount_rate": 0,
@@ -265,7 +265,7 @@
     {
       "id": "8936643747",
       "title": "베이지메이트 리네아 서랍장 와이드 3단 9칸 방문설치",
-      "image": "https://img5a.coupangcdn.com/image/rs_quotation_api/a7xjykxc/a2cb7759477c46368cf0b3f4df2578e9.jpg",
+      "image": "https://img4c.coupangcdn.com/image/rs_quotation_api/a7xjykxc/a2cb7759477c46368cf0b3f4df2578e9.jpg",
       "price": 198000,
       "original_price": 198000,
       "discount_rate": 0,
@@ -275,14 +275,14 @@
       "free_shipping": true,
       "badge": "골드박스",
       "is_new": false,
-      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=8936643747&itemId=26129308797&vendorItemId=93109595784&traceid=V0-143-325ac02aeeecb38f&pt=0&slot=15",
+      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=8936643747&itemId=26129308797&vendorItemId=93109595784&traceid=V0-143-325ac02aeeecb38f&pt=0&slot=16",
       "source": "goldbox",
       "keyword": ""
     },
     {
       "id": "10000011381180",
       "title": "★ S20 타워 콘도",
-      "image": "https://img1c.coupangcdn.com/image/travel_reactor/travelSeller/resort/A00161284/e765b90d-cfae-48c2-b614-78a1b3e0ef02.jpg",
+      "image": "https://image4.coupangcdn.com/image/travel_reactor/travelSeller/resort/A00161284/e765b90d-cfae-48c2-b614-78a1b3e0ef02.jpg",
       "price": 296300,
       "original_price": 296300,
       "discount_rate": 0,
@@ -292,14 +292,14 @@
       "free_shipping": false,
       "badge": "골드박스",
       "is_new": false,
-      "url": "https://link.coupang.com/re/AFFTDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=10000011381180&vendorItemId=70000286711152&itemId=20002213162456&traceid=V0-143-5c08612f5e226e64&pt=0&slot=11",
+      "url": "https://link.coupang.com/re/AFFTDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=10000011381180&vendorItemId=70000286711152&itemId=20002213162456&traceid=V0-143-5c08612f5e226e64&pt=0&slot=12",
       "source": "goldbox",
       "keyword": ""
     },
     {
       "id": "10000011381705",
       "title": "☆레스트리☆ ♥ S20 타워 클린",
-      "image": "https://img2a.coupangcdn.com/image/travel_reactor/travelSeller/resort/A00161284/6d8216a9-c633-49c7-a3be-806ca235561b.jpg",
+      "image": "https://img3a.coupangcdn.com/image/travel_reactor/travelSeller/resort/A00161284/6d8216a9-c633-49c7-a3be-806ca235561b.jpg",
       "price": 363400,
       "original_price": 363400,
       "discount_rate": 0,
@@ -316,7 +316,7 @@
     {
       "id": "9546057644",
       "title": "더함 CHIQ 4K UHD QLED DLG 120Hz 돌비 AI 스마트 구글5.0 TV",
-      "image": "https://img5c.coupangcdn.com/image/retail/images/481777959059760-cf1377f1-4910-45fe-9a5b-0663cba36ba0.jpg",
+      "image": "https://img3a.coupangcdn.com/image/retail/images/481777959059760-cf1377f1-4910-45fe-9a5b-0663cba36ba0.jpg",
       "price": 419000,
       "original_price": 419000,
       "discount_rate": 0,
@@ -326,14 +326,14 @@
       "free_shipping": false,
       "badge": "골드박스",
       "is_new": false,
-      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=9546057644&itemId=25071543684&vendorItemId=92075627062&traceid=V0-143-ecddd177ab000e0a&pt=0&slot=2",
+      "url": "https://link.coupang.com/re/AFFSDP?lptag=AF7838662&subid=mealmaster_hotdeal&pageKey=9546057644&itemId=25071543684&vendorItemId=92075627062&traceid=V0-143-ecddd177ab000e0a&pt=0&slot=1",
       "source": "goldbox",
       "keyword": ""
     },
     {
       "id": "10000010127090",
       "title": "주니어 스위트 시티",
-      "image": "https://image9.coupangcdn.com/image/travel_reactor/travelSeller/resort/A01048062/4416b301-6ad6-4ebe-aedf-ab81e1f258fe.png",
+      "image": "https://image15.coupangcdn.com/image/travel_reactor/travelSeller/resort/A01048062/4416b301-6ad6-4ebe-aedf-ab81e1f258fe.png",
       "price": 452830,
       "original_price": 452830,
       "discount_rate": 0,
