@@ -335,11 +335,11 @@
 
   /* ---------- rendering: hero (오늘의 초특가) ---------- */
 
-  /* 히어로(오늘의 초특가)는 3만 원 이상 상품에서만 선정한다.
-     1순위: 3만 원 이상 + 할인율 있는 딜 중 최고 할인율(동률 시 가격 높은 순 → 앞 순서)
-     2순위: 3만 원 이상 골드박스 딜 → 없으면 첫 번째 3만 원 이상 딜
-     fallback: 3만 원 이상 딜이 하나도 없을 때만 전체 딜 대상으로 기존 방식 */
-  var HERO_MIN_PRICE = 30000;
+  /* 히어로(오늘의 초특가)는 5만 원 이상 상품에서만 선정한다.
+     1순위: 5만 원 이상 + 할인율 있는 딜 중 최고 할인율(동률 시 가격 높은 순 → 앞 순서)
+     2순위: 5만 원 이상 골드박스 딜 → 없으면 첫 번째 5만 원 이상 딜
+     fallback: 5만 원 이상 딜이 하나도 없을 때만 전체 딜 대상으로 기존 방식 */
+  var HERO_MIN_PRICE = 50000;
 
   function bestDiscounted(deals) {
     if (!deals.length) return null;
@@ -363,7 +363,7 @@
       return premium.slice().sort(byOrder)[0];
     }
 
-    /* 3만 원 이상 딜이 하나도 없을 때만 기존 방식으로 대체 */
+    /* 5만 원 이상 딜이 하나도 없을 때만 기존 방식으로 대체 */
     var discounted = state.deals.filter(function (d) { return d.original > d.price && d.discount > 0; });
     var best = bestDiscounted(discounted);
     if (best) return best;
