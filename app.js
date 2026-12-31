@@ -36,7 +36,7 @@
 
   var CATEGORIES = [
     { id: 'all', label: '전체', match: function () { return true; } },
-    { id: 'goldbox', label: '오늘의 특가', match: function (d) { return d.source === 'goldbox' || d.badge === '골드박스'; } },
+    { id: 'goldbox', label: '오늘의 특가', match: function (d) { return isGoldbox(d); } },
     { id: 'rocket', label: '로켓배송', match: function (d) { return d.rocket === true; } },
     { id: 'search', label: '인기 핫딜', match: function (d) { return d.source === 'search'; } },
     { id: 'meat', label: '육류·닭', match: function (d) { return matchesFoodKeyword(d, MEAT_RE, true); } },
@@ -59,39 +59,59 @@
     '기타': '🧺'
   };
   var SECTION_EMOJI = {
-    influencer: '✨',
-    latest: '🔥',
-    food: '🍎',
-    appliance: '🍳',
-    more: '🧺'
+    today: '⚡',
+    meatbox: '🥩',
+    snackbox: '🍜',
+    kitchenbox: '🍳',
+    living: '🧺'
   };
 
-  /* 섹션 정의 — match: 해당 섹션에 들어갈 딜 */
+  /* 골드박스(오늘의 특가) 판별 — '오늘의 특가' 칩·섹션 공용 기준 */
+  function isGoldbox(deal) {
+    return deal.source === 'goldbox' || deal.badge === '골드박스';
+  }
+
+  /* 여러 칩의 match 를 하나로 묶는 섹션용 매처 (예: meat | seafood | meal) */
+  function matchAnyCategory(ids) {
+    return function (deal) {
+      for (var i = 0; i < ids.length; i++) {
+        for (var j = 0; j < CATEGORIES.length; j++) {
+          if (CATEGORIES[j].id === ids[i] && CATEGORIES[j].match(deal)) return true;
+        }
+      }
+      return false;
+    };
+  }
+
+  /* 섹션 정의(v24) — '전체' 홈 화면(검색어 없음) 전용 '중복 0건' 5섹션 큐레이션.
+     computeSections 가 위에서 이미 보여 준 상품 ID 를 seen 세트에 넣어 아래 섹션에서 제외한다.
+     마지막 생활잡화(전체 매치)가 남은 딜을 모두 받아 누락 0건을 보장한다. */
   var SECTIONS = [
     {
-      key: 'influencer',
-      title: '인플루언서 딜',
-      match: function (d) { return d.influencer; }
+      key: 'today',
+      title: '오늘의 특가',
+      limit: 28,
+      match: isGoldbox
     },
     {
-      key: 'latest',
-      title: '최신 핫딜',
-      match: function () { return true; }
+      key: 'meatbox',
+      title: '육류·수산물·밀키트',
+      match: matchAnyCategory(['meat', 'seafood', 'meal'])
     },
     {
-      key: 'food',
-      title: '식품 딜',
-      match: function (d) { return d.category === '식품' || d.category === '로켓프레시'; }
+      key: 'snackbox',
+      title: '라면·간식·음료',
+      match: matchAnyCategory(['snack', 'drink'])
     },
     {
-      key: 'appliance',
+      key: 'kitchenbox',
       title: '주방·생활가전',
-      match: function (d) { return d.category === '주방가전' || d.category === '생활가전'; }
+      match: matchAnyCategory(['kitchen', 'appliance'])
     },
     {
-      key: 'more',
-      title: '더 많은 딜',
-      match: function (d) { return d.category === '기타'; }
+      key: 'living',
+      title: '생활잡화',
+      match: function () { return true; }
     }
   ];
 
@@ -338,8 +358,30 @@
 
   /* ---------- rendering: sections ---------- */
 
-  function sectionDeals(sec) {
-    return state.deals.filter(sec.match).sort(byOrder);
+  /* 섹션별 딜을 위에서부터 순서대로 배정하며 seen 에 넣어 상품 중복 0건을 만든다 */
+  var computedSections = [];
+
+  function computeSections() {
+    var seen = {};
+    computedSections = SECTIONS.map(function (sec) {
+      var picked = [];
+      state.deals.forEach(function (d) {
+        if (seen[d.id]) return;
+        if (sec.limit && picked.length >= sec.limit) return;
+        if (!sec.match(d)) return;
+        picked.push(d);
+        seen[d.id] = true;
+      });
+      return { sec: sec, deals: picked.sort(byOrder) };
+    });
+    return computedSections;
+  }
+
+  function sectionDeals(key) {
+    for (var i = 0; i < computedSections.length; i++) {
+      if (computedSections[i].sec.key === key) return computedSections[i].deals;
+    }
+    return [];
   }
 
   function sectionBodyHtml(deals, expanded) {
@@ -350,9 +392,11 @@
   }
 
   function renderSections() {
+    computeSections();
     var html = '';
-    SECTIONS.forEach(function (sec) {
-      var deals = sectionDeals(sec);
+    computedSections.forEach(function (entry) {
+      var sec = entry.sec;
+      var deals = entry.deals;
       if (!deals.length) return;
       var expanded = Boolean(state.expanded[sec.key]);
       var toggle = deals.length > 1
@@ -375,9 +419,10 @@
       if (SECTIONS[i].key === key) { sec = SECTIONS[i]; break; }
     }
     if (!sec) return;
+    if (!computedSections.length) computeSections();
     var expanded = !state.expanded[key];
     state.expanded[key] = expanded;
-    var deals = sectionDeals(sec);
+    var deals = sectionDeals(key);
     var sectionEl = els.sections.querySelector('.section[data-sec="' + key + '"]');
     if (sectionEl) {
       var body = sectionEl.querySelector('.sec-body');
@@ -638,7 +683,7 @@
 
   function sectionModalHtml() {
     var rows = SECTIONS.map(function (sec) {
-      var count = sectionDeals(sec).length;
+      var count = sectionDeals(sec.key).length;
       if (!count) return '';
       var expanded = Boolean(state.expanded[sec.key]);
       return '<button class="cat-item' + (expanded ? ' is-active' : '') + '" type="button" data-sec-jump="' + sec.key + '">' +
