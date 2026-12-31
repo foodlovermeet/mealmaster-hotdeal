@@ -9,7 +9,47 @@
   var DEALS_URL = 'data/deals.json';
   var CONFIG_URL = 'data/config.json';
 
-  var CATEGORIES = ['전체', '골드박스', '로켓배송', '키워드 인기', '식품', '주방가전', '생활가전', '로켓프레시', '기타'];
+  /* 카테고리 칩(v23) — 확정 순서·이름. 식품은 제목 키워드로 실시간 세분화한다.
+     0개인 칩은 renderChips 에서 자동 숨김(전체 제외). */
+  var MEAT_RE = /닭|치킨|가슴살|안심|한우|소고기|돼지|삼겹|목살|갈비|불고기|돈까스|스테이크|오리|양고기|육포|소시지|햄|베이컨/;
+  var SEAFOOD_RE = /연어|쭈꾸미|주꾸미|오징어|새우|고등어|갈치|동태|명태|대구|조기|(?:^|[^너])굴|전복|홍합|조개|문어|낙지|꽃게|게(?!티)|참치|황태|멸치|어묵|해산물|수산|생선/;
+  var MEAL_RE = /밀키트|나베|칼국수|볶음밥|국밥|찌개|(?:^|[^설사])탕(?!면|비실)|전골|떡국|만두|죽|햇반|햅쌀|쌀|덮밥|카레|파스타|리조또|샐러드|도시락|유부/;
+  var SNACK_RE = /라면|컵라면|짜파게티|신라면|진라면|너구리|과자|쿠키|샌드|초코|캔디|사탕|젤리|마쉬멜로|마시멜로|빵|케이크|떡|아이스크림|견과|아몬드|호두|간식|스낵|탕비실/;
+  var DRINK_RE = /생수|삼다수|스파클|샘물|암반수|워터|이온음료|토레타|포카리|음료|주스|콜라(?!겐)|사이다|커피|라떼|아메리카노|녹차|홍차|(?:아이스|밀크|레몬|버블|허브|페퍼민트|자몽|유자|보이)티|티백|우유|두유|탄산수/;
+  /* 라면·사발면 묶음 상품의 맛 이름(짜파게티·새우·곰탕·도시락 등)이 다른 식품 칩으로 새지 않도록 */
+  var RAMEN_TITLE_RE = /라면|사발면/;
+  /* 주방가전/용품 제목은 식품 키워드 칩에서 제외 (에어프라이어·텀블러 등 오분류 방지) */
+  var KITCHEN_GEAR_RE = /에어프라이어|냄비|프라이팬|후라이팬|밥솥|토스터|믹서기|블렌더|전자레인지|텀블러|쿠커|가습기|수세미/;
+
+  function isFoodKeywordDeal(deal) {
+    if (deal.category === '주방가전' || deal.category === '생활가전') return false;
+    if (deal.category !== '식품' && deal.category !== '로켓프레시' && KITCHEN_GEAR_RE.test(deal.title || '')) return false;
+    return true;
+  }
+
+  function matchesFoodKeyword(deal, re, skipRamen) {
+    if (!isFoodKeywordDeal(deal)) return false;
+    var title = deal.title || '';
+    if (skipRamen && RAMEN_TITLE_RE.test(title)) return false;
+    return re.test(title);
+  }
+
+  var CATEGORIES = [
+    { id: 'all', label: '전체', match: function () { return true; } },
+    { id: 'goldbox', label: '오늘의 특가', match: function (d) { return d.source === 'goldbox' || d.badge === '골드박스'; } },
+    { id: 'rocket', label: '로켓배송', match: function (d) { return d.rocket === true; } },
+    { id: 'search', label: '인기 핫딜', match: function (d) { return d.source === 'search'; } },
+    { id: 'meat', label: '육류·닭', match: function (d) { return matchesFoodKeyword(d, MEAT_RE, true); } },
+    { id: 'seafood', label: '수산물', match: function (d) { return matchesFoodKeyword(d, SEAFOOD_RE, true); } },
+    { id: 'meal', label: '밀키트·간편식', match: function (d) { return matchesFoodKeyword(d, MEAL_RE, true); } },
+    { id: 'snack', label: '라면·간식', match: function (d) { return matchesFoodKeyword(d, SNACK_RE, false); } },
+    { id: 'drink', label: '생수·음료', match: function (d) { return matchesFoodKeyword(d, DRINK_RE, true); } },
+    { id: 'kitchen', label: '주방가전', match: function (d) { return d.category === '주방가전'; } },
+    { id: 'appliance', label: '생활가전', match: function (d) { return d.category === '생활가전'; } },
+    { id: 'fresh', label: '로켓프레시', match: function (d) { return d.fresh === true || d.category === '로켓프레시' || /\[로켓프레시\]/.test(d.title || ''); } },
+    { id: 'etc', label: '생활잡화', match: function (d) { return d.category === '기타'; } }
+  ];
+
   var CATEGORY_EMOJI = {
     '전체': '🔥',
     '식품': '🍎',
@@ -195,6 +235,7 @@
       category: category,
       rocket: Boolean(raw.rocket != null ? raw.rocket : raw.isRocket),
       rocketFresh: Boolean(raw.rocket_fresh != null ? raw.rocket_fresh : raw.rocketFresh),
+      fresh: Boolean(raw.fresh != null ? raw.fresh : (raw.rocket_fresh != null ? raw.rocket_fresh : raw.rocketFresh)),
       badge: typeof raw.badge === 'string' ? raw.badge.trim() : '',
       isNew: Boolean(raw.is_new != null ? raw.is_new : raw.isNew),
       source: typeof raw.source === 'string' ? raw.source.trim() : '',
@@ -204,14 +245,16 @@
     };
   }
 
+  function findCategory(label) {
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      if (CATEGORIES[i].label === label) return CATEGORIES[i];
+    }
+    return null;
+  }
+
   function matchesCategory(deal, category) {
-    if (category === '전체') return true;
-    if (category === '골드박스') return deal.source === 'goldbox' || deal.badge === '골드박스';
-    if (category === '로켓배송') return deal.rocket === true;
-    if (category === '키워드 인기') return deal.source === 'search';
-    if (category === '로켓프레시') return deal.rocketFresh || deal.category === '로켓프레시';
-    if (category === '식품') return deal.category === '식품' || deal.category === '로켓프레시';
-    return deal.category === category;
+    var cat = findCategory(category);
+    return cat ? cat.match(deal) : false;
   }
 
   function matchesQuery(deal, query) {
@@ -273,13 +316,18 @@
 
   function renderChips() {
     var q = state.query.trim();
-    els.categoryChips.innerHTML = CATEGORIES.map(function (cat) {
+    els.categoryChips.innerHTML = CATEGORIES.filter(function (cat) {
+      if (cat.id === 'all' || cat.label === state.category) return true;
+      return state.deals.some(function (d) {
+        return cat.match(d) && matchesQuery(d, q);
+      });
+    }).map(function (cat) {
       var count = state.deals.filter(function (d) {
-        return matchesCategory(d, cat) && matchesQuery(d, q);
+        return cat.match(d) && matchesQuery(d, q);
       }).length;
-      var active = state.category === cat;
-      return '<button class="chip' + (active ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-cat="' + esc(cat) + '">' +
-        esc(cat) + '<span class="chip-count">' + count + '</span></button>';
+      var active = state.category === cat.label;
+      return '<button class="chip' + (active ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-cat="' + esc(cat.label) + '">' +
+        esc(cat.label) + '<span class="chip-count">' + count + '</span></button>';
     }).join('');
   }
 
