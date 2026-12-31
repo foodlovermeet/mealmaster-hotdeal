@@ -1042,7 +1042,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
             lines[-1],
             "🕒 09:07 KST 기준 · 이 글의 링크로 구매하면 일정 수수료를 받을 수 있어요.",
         )
-        self.assertEqual(lines[-2], "💡 와우·쿠폰 추가 할인 확인해 보세요!")
+        self.assertEqual(lines[-2], "💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!")
         # price_history.json _meta 에 오늘 KST 날짜 기록
         self.assertEqual(self.read_history()["_meta"]["morningDigestDate"], "2026-12-31")
 
@@ -1128,7 +1128,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
         caption = self.mod.build_telegram_caption(self.base_telegram_deal())
         lines = caption.split("\n")
         self.assertEqual(lines[-3], "🕒 09:07 KST 확인")
-        self.assertEqual(lines[-2], "💡 와우·쿠폰 추가 할인 확인해 보세요!")
+        self.assertEqual(lines[-2], "💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!")
         self.assertEqual(lines[-1], "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요.")
 
     def test_telegram_caption_footer_survives_long_title(self):
@@ -1139,7 +1139,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertLessEqual(len(caption), self.mod.TELEGRAM_CAPTION_LIMIT)
         self.assertTrue(
             caption.endswith(
-                "🕒 18:45 KST 확인\n💡 와우·쿠폰 추가 할인 확인해 보세요!\n"
+                "🕒 18:45 KST 확인\n💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!\n"
                 "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
             )
         )

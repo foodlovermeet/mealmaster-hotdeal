@@ -73,7 +73,7 @@ DISCLOSURE_LINE = (
 # 단건 캡션 맨 아래 (확인 시각 + 와우·쿠폰 추가 할인 안내 + 짧은 제휴 안내)
 TELEGRAM_CAPTION_DISCLOSURE = "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
 # v31: 단건 캡션·아침 TOP 5 묶음 하단 1줄 — 와우·쿠폰 추가 할인 확인 유도
-TELEGRAM_WOW_HINT = "💡 와우·쿠폰 추가 할인 확인해 보세요!"
+TELEGRAM_WOW_HINT = "💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!"
 # 야간 무음 전송: KST 22:00 ~ 07:59 는 disable_notification=true, 08:00 ~ 21:59 는 소리 켜기
 TELEGRAM_QUIET_START_HOUR = 22
 TELEGRAM_QUIET_END_HOUR = 8

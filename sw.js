@@ -1,6 +1,6 @@
 /* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·config.json 네트워크 우선) */
-/* v31: 와우가?·쿠폰가? 미니 알약 + 가격 ↓ + 히어로 확인→ + 텔레그램 와우·쿠폰 안내 (셸 캐시 갱신) */
-var CACHE_NAME = 'mealmaster-hotdeal-v31';
+/* v32: 와우할인·쿠폰 별도 적용 안내 문구 고도화 (셸 캐시 갱신) */
+var CACHE_NAME = 'mealmaster-hotdeal-v32';
 var SHELL_ASSETS = [
   './',
   './index.html',
