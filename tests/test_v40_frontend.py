@@ -30,10 +30,10 @@ class V40FrontendTest(unittest.TestCase):
         cls.sw = read(SW_JS)
 
     # ---- 캐시 버전 ----
-    def test_service_worker_cache_v40(self):
-        self.assertIn("var CACHE_NAME = 'mealmaster-hotdeal-v40';", self.sw)
-        self.assertNotIn("mealmaster-hotdeal-v39", self.sw)
-        self.assertIn("v40", self.sw)
+    def test_service_worker_cache_v41(self):
+        self.assertIn("var CACHE_NAME = 'mealmaster-hotdeal-v41';", self.sw)
+        self.assertNotIn("mealmaster-hotdeal-v40", self.sw)
+        self.assertIn("v41", self.sw)
 
     # ---- 찜(북마크) ----
     def test_fav_storage_keys_and_toggle(self):
@@ -113,10 +113,10 @@ class V40FrontendTest(unittest.TestCase):
         self.assertIn("Boolean(state.likes[d.id])", self.app)
         self.assertIn("function matchesQuickFilters(deal)", self.app)
         self.assertIn("if (state.quick[f.id] && !f.match(deal)) return false;", self.app)
-        self.assertIn("matchesCategory(d, state.category) && matchesQuickFilters(d) && matchesQuery(d, q)", self.app)
+        self.assertIn("matchesCategory(d, state.category) && matchesMallFilter(d) && matchesQuickFilters(d) && matchesQuery(d, q)", self.app)
         self.assertIn("hasActiveQuickFilters()", self.app)
         self.assertIn("function isFiltering()", self.app)
-        self.assertRegex(self.app, r"function isFiltering\(\) \{\s*return state\.query\.trim\(\)\.length > 0 \|\| state\.category !== '전체' \|\| hasActiveQuickFilters\(\);")
+        self.assertRegex(self.app, r"function isFiltering\(\) \{\s*return state\.query\.trim\(\)\.length > 0 \|\| state\.category !== '전체' \|\| hasActiveQuickFilters\(\) \|\| Boolean\(state\.mallFilter\);")
 
     def test_quick_filter_toggle_and_clear_all(self):
         self.assertIn("function clearQuickFilters()", self.app)
@@ -135,9 +135,9 @@ class V40FrontendTest(unittest.TestCase):
                       ".quick-clear", "overflow-x: auto;", ".quick-row::-webkit-scrollbar"):
             self.assertIn(token, self.css, token)
 
-    def test_app_version_marker_v40(self):
-        self.assertIn("version: 'v40'", self.app)
-        self.assertNotIn("version: 'v39'", self.app)
+    def test_app_version_marker_v41(self):
+        self.assertIn("version: 'v41'", self.app)
+        self.assertNotIn("version: 'v40'", self.app)
 
     def test_app_and_sw_parse_with_esprima(self):
         try:

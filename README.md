@@ -42,7 +42,7 @@
    - **키워드 검색** (`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/search?keyword=…&limit=10&subId=…`) — 기본 키워드 8개(닭가슴살·밀키트·간식·라면·생수·에어프라이어·텀블러·가습기)를 0.5초 간격으로 호출. 실패한 키워드(429·5xx·타임아웃 등)는 로그만 남기고 건너뛰며, 골드박스 결과는 유지됩니다. **키워드 검색은 직전 `deals.json` 의 `searchUpdatedAt`(UTC ISO) 기준 50분 이상 지났을 때만 호출**하고(없거나 `FORCE_SEARCH=1` 이면 실행), 그 사이 실행(30분 크론)에서는 호출을 건너뛰고 직전 `source == "search"` 딜을 그대로 재사용합니다. 그래서 골드박스는 매 실행(30분), 키워드 검색은 1시간에 최대 1회(키워드 8개 → 최대 8회)만 호출됩니다.
 3. **5,000원 이상** 상품만 골라 `식품` / `주방가전` / `생활가전` / `기타` 로 분류합니다. `productId` 중복은 골드박스 우선으로 제거하고, 골드박스를 먼저 담은 뒤 남은 슬롯을 키워드별로 골고루(round-robin, 로켓배송 우선) 채워 **최대 60개**까지 구성합니다. API가 돌려준 **본인 제휴 링크(`productUrl`)** 그대로 `data/deals.json` 에 기록합니다 (`mode: "live"`, `updated_at` KST ISO). 정가·할인율은 API가 실제로 줄 때만 쓰고 지어내지 않습니다.
 4. `scripts/fetch_coupang_deals.py` 는 실행할 때마다 `data/price_history.json` 에 상품별 오늘 관측가를 **하루 1개 최저가 포인트**로 기록하고(최근 30일만 보관, 60일 넘게 안 보인 상품 항목은 자동 삭제), 그 실제 기록만으로 딜의 `prevPrice` · `priceDropPct` · `isLowest30d` 를 계산해 넣습니다. 자세한 기준은 아래 **30일 가격 추적·하락 배지**를 보세요.
-5. `data/deals.json` · `data/price_history.json` · `data/gmarket_deals.json` 이 바뀌면 워크플로가 `git add data/deals.json data/price_history.json data/gmarket_deals.json` 으로 함께 `github-actions[bot]` 이름으로 자동 커밋·push → GitHub Pages에 바로 반영됩니다.
+5. `data/deals.json` 또는 `data/price_history.json` 이 바뀌면 워크플로가 `git add data/deals.json data/price_history.json` 으로 두 파일을 함께 `github-actions[bot]` 이름으로 자동 커밋·push → GitHub Pages에 바로 반영됩니다. (G마켓 `isLowest30d` 추적 결과는 `data/gmarket_deals.json` 에도 기록되지만, 워크플로 권한 제한으로 현재 자동 커밋 대상에는 포함되지 않습니다.)
 6. **API 키가 아직 없으면** 스크립트가 `API keys not configured; keeping existing deals.json` 을 출력하고 **exit 0** 으로 끝납니다. 기존 `deals.json`(샘플)이 그대로 유지됩니다.
 
 ### 조정 가능한 환경변수
@@ -85,9 +85,16 @@
 - **웹(`app.js`)**: 딜 카드·히어로 줄에 `📉 30일 최저가` 미니 배지, `priceDropPct` 가 있으면 `-N%` 배지 + `prevPrice` 취소선 원가를 표시합니다. 기록이 없는 딜은 기존과 똑같이 표시됩니다(가짜 할인 없음).
 - **텔레그램 캡션**: `isLowest30d` 면 첫 줄에 `📉 <b>30일 최저가!</b>`(할인율이 있으면 `(-N%)`), 아니면 `priceDropPct` 가 있을 때 `📉 <b>이전가 대비 -N% 하락!</b>`, 가격 줄에 `prevPrice` 취소선`<s>원가</s>`이 붙습니다.
 
+## 진입 직링크·전환 기능 (v40~v41)
+
+- **빠른 필터 칩**: `📉 30일 최저가` · `🚚 무료배송` · `🔥 온라인 최저가` · `❤️ 찜 (N)` — 여러 개를 켜면 AND 조합, `✕ 필터 해제`로 한 번에 해제합니다. 기존 몰/카테고리/검색어 필터와 함께 동작합니다.
+- **카드 공유 · 찜**: 각 카드의 `공유` 버튼은 Web Share API를 우선 사용하고, 미지원/데스크톱에서는 제휴 직링크를 복사한 뒤 `링크를 복사했어요!` 토스트를 띄웁니다. `♡` 찜은 `localStorage`의 `mealmaster_hotdeal_favs_v1`과 기존 `mealmaster_hotdeal_likes`에 병행 저장됩니다.
+- **KST 자정 마감 카운트다운**: 골드박스처럼 자정 마감인 딜이 있는 히어로/섹션/검색 결과 상단에 `⏰ 오늘 특가 마감까지 HH:MM:SS 남음` 칩을 1초마다 갱신해 표시합니다(항상 `Asia/Seoul` 기준).
+- **단위 단가**: 상품명과 가격으로 정확히 계산되는 경우에만 `100g당`/`100ml당`/`1개당` 등을 카드 단가 줄에 표시하고, `외 N종 택1`·`1+1`·범위 중량 같은 모호한 상품명은 표시하지 않습니다.
+- **URL 직링크**: `?q=두유제조기`(검색), `?mall=coupang|gmarket|toss`, `?filter=lowest30d|free|online|fav`, `?src=tg|shorts|blog|insta`(또는 `utm_source`)를 지원합니다. 유입 출처는 `sessionStorage`에만 기록하며 외부 추적 스크립트는 넣지 않습니다.
 ## G마켓 수동 엄선 특가 (`data/gmarket_deals.json`, v34)
 
-쿠팡 30분 자동 갱신(`data/deals.json` · `scripts/fetch_coupang_deals.py`)과 **완전히 분리된** 파일입니다. 수집 스크립트와 워크플로는 `data/deals.json` · `data/price_history.json` 만 쓰고 커밋하므로 `data/gmarket_deals.json` 은 자동으로 덮어쓰이지 않습니다. 식단선생이 직접 고른 G마켓 특가를 이 파일의 `deals` 배열에 추가하면 페이지에 쿠팡 딜과 함께 바로 섞여 보입니다.
+쿠팡 30분 자동 갱신(`data/deals.json` · `scripts/fetch_coupang_deals.py`)과 **분리된** 파일입니다. v40부터 수집 스크립트가 이 파일의 각 딜을 `price_history.json` 에 `gmarket:<id>` 키로 추적해 `isLowest30d`·`prevPrice`·`priceDropPct` 필드만 갱신하며, 상품 항목·나머지 필드는 보존합니다. 식단선생이 직접 고른 G마켓 특가를 이 파일의 `deals` 배열에 추가하면 페이지에 쿠팡 딜과 함께 바로 섞여 보입니다.
 
 ```json
 {
