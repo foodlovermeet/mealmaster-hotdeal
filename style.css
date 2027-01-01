@@ -1455,24 +1455,105 @@ a.modal-btn { text-decoration: none; }
 .deal-price-toss { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 5px; border-radius: 999px; background: #eef4ff; color: #1d4ed8; font-size: 12px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; white-space: nowrap; box-shadow: inset 0 0 0 1px #bfd2ff; }
 .deal-card.is-toss .deal-cta { color: #1d4ed8; }
 
-/* 홈 상단: 토스쇼핑 특가지면 바로가기 (컴팩트 가로 스크롤 버튼 바) */
-.toss-landing { margin: 0 0 13px; }
+/* v37: 검색창 바로 위 — 토스쇼핑 특가지면 바로가기 (슬림 1줄 가로 스크롤)
+   히어로 행(.hero-row)과 같은 높이·모서리·상하 패딩: 52px·14px·5px
+   (≥760px 62px·16px·6px / ≤380px 48px·12px·4px) */
+.toss-landing { position: relative; height: 52px; margin: 0 0 10px; }
 .toss-landing[hidden] { display: none; }
-.toss-land-head { display: flex; align-items: center; margin: 0 1px 6px; }
-.toss-land-title { font-size: 12px; font-weight: 800; letter-spacing: -0.02em; color: #1d4ed8; }
-.toss-land-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; -ms-overflow-style: none; scrollbar-width: none; }
+.toss-landing::after {
+  content: "›";
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 34px;
+  padding-right: 3px;
+  border-radius: 0 14px 14px 0;
+  background: linear-gradient(90deg, rgba(255, 249, 245, 0) 0%, #fff9f5 70%);
+  color: #8a93a6;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .15s ease;
+}
+.toss-landing.is-more::after { opacity: 1; }
+.toss-land-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 .toss-land-row::-webkit-scrollbar { display: none; }
-.toss-land-chip { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 10px 8px; border-radius: 12px; background: #fff; border: 1px solid #cfe0ff; box-shadow: 0 1px 4px rgba(30, 64, 175, .07); text-decoration: none; color: var(--ink); -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
-.toss-land-chip:hover { border-color: #9db9ff; }
-.toss-land-chip:active { transform: scale(.97); }
-.toss-land-chip:focus-visible { outline: 2px solid #2b6bff; outline-offset: 2px; }
-.toss-land-badge { align-self: flex-start; padding: 1px 5px 2px; border-radius: 5px; background: #2b6bff; color: #fff; font-size: 9.5px; font-weight: 800; line-height: 1.25; white-space: nowrap; }
-.toss-land-name { font-size: 12px; font-weight: 800; letter-spacing: -0.02em; color: #1b3a8f; white-space: nowrap; }
-.toss-land-sub { font-size: 10px; font-weight: 500; color: var(--sub); white-space: nowrap; }
+.toss-land-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 52px;
+  padding: 5px 11px 5px 10px;
+  border: 1px solid rgba(255, 255, 255, .26);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0064FF 0%, #1E88FF 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
+  color: #fff;
+  text-decoration: none;
+  scroll-snap-align: start;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+}
+/* 항목별 포인트 컬러: 선착순특가 레드·오렌지 / 최저가보상 토스 블루 / 오아시스 그린 / 뷰티 핑크 / 쇼핑홈 네이비 */
+.toss-land-chip.is-flash { background: linear-gradient(135deg, #FF7A2E 0%, #EE441D 100%); }
+.toss-land-chip.is-lowest { background: linear-gradient(135deg, #0064FF 0%, #1E88FF 100%); }
+.toss-land-chip.is-oasis { background: linear-gradient(135deg, #0B9E63 0%, #23BE7A 100%); }
+.toss-land-chip.is-beauty { background: linear-gradient(135deg, #E8467F 0%, #FF77A9 100%); }
+.toss-land-chip.is-home { background: linear-gradient(135deg, #1E2F5C 0%, #3A57A3 100%); }
+.toss-land-chip:hover { filter: brightness(1.04); }
+.toss-land-chip:active { transform: scale(.96); box-shadow: inset 0 2px 7px rgba(0, 0, 0, .20); }
+.toss-land-chip:focus-visible { outline: 2px solid #0064FF; outline-offset: 2px; }
+.toss-land-ico {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .22);
+  font-size: 13px;
+  line-height: 1;
+}
+.toss-land-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+.toss-land-name { font-size: 12.5px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; color: #fff; white-space: nowrap; }
+.toss-land-sub { font-size: 9.5px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; color: rgba(255, 255, 255, .82); white-space: nowrap; }
+.toss-land-go { flex: none; margin-left: 1px; font-size: 14px; font-weight: 900; line-height: 1; color: rgba(255, 255, 255, .72); }
 
+@media (min-width: 760px) {
+  .toss-landing { height: 62px; margin-bottom: 12px; }
+  .toss-landing::after { border-radius: 0 16px 16px 0; }
+  .toss-land-chip { height: 62px; padding: 6px 14px 6px 12px; border-radius: 16px; gap: 8px; }
+  .toss-land-ico { width: 27px; height: 27px; font-size: 15px; }
+  .toss-land-name { font-size: 14px; }
+  .toss-land-sub { font-size: 10.5px; }
+  .toss-land-go { font-size: 16px; }
+}
+@media (max-width: 380px) {
+  .toss-landing { height: 48px; }
+  .toss-landing::after { border-radius: 0 12px 12px 0; }
+  .toss-land-chip { height: 48px; padding: 4px 9px 4px 8px; border-radius: 12px; gap: 6px; }
+  .toss-land-ico { width: 20px; height: 20px; font-size: 12px; }
+  .toss-land-name { font-size: 12px; }
+  .toss-land-sub { font-size: 9px; }
+}
 @media (max-width: 360px) {
-  .toss-land-chip { padding: 6px 8px 7px; }
-  .toss-land-name { font-size: 11.5px; }
   .deal-price-toss { font-size: 11px; padding: 3px 8px 4px; }
 }
 

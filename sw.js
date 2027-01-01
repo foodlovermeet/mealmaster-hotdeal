@@ -1,6 +1,6 @@
 /* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·gmarket_deals.json·toss_deals.json·config.json 네트워크 우선) */
-/* v36: 토스쇼핑 쉐어링크 특가(data/toss_deals.json) 연동 · 3사 대가성 문구 (셸 캐시 갱신) */
-var CACHE_NAME = 'mealmaster-hotdeal-v36';
+/* v37: 토스쇼핑 특가지면 바로가기 — 검색창 위 슬림 1줄 바(히어로 행과 같은 높이)로 이동·리뉴얼 (셸 캐시 갱신) */
+var CACHE_NAME = 'mealmaster-hotdeal-v37';
 var SHELL_ASSETS = [
   './',
   './index.html',

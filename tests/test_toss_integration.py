@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""토스쇼핑 쉐어링크 연동(v36) 테스트.
+"""토스쇼핑 쉐어링크 연동(v36 · 지면 배너 v37) 테스트.
 
 실행:  python3 -m unittest discover -s tests -v
 확인 항목:
@@ -8,7 +8,7 @@
   · 토스 정식 단축 링크(https://toss.shopping/_m/...) · 원본 이미지 URL 그대로(가공 금지)
   · 가격이 웹에 없으면 price: null (지어낸 가격 0건)
   · 쿠팡 자동 갱신 스크립트/워크플로가 toss_deals.json 을 쓰거나 커밋하지 않음(분리)
-  · sw.js v36 캐시 · toss_deals.json 네트워크 우선 라우팅
+  · sw.js v37 캐시 · toss_deals.json 네트워크 우선 라우팅
   · app.js 문법(esprima) · 토스 로딩/배지/'앱에서 특가 확인 →'/지면 바로가기/칩/모달/섹션/만료 숨김
   · index.html 상단·하단 3사 대가성 문구 + 토스쇼핑 특가지면 바로가기 컨테이너
   · style.css 파란 토스 배지·선착순특가·내일도착·앱에서 특가 확인 버튼·지면 바 스타일
@@ -151,11 +151,11 @@ class TossIsolationTest(unittest.TestCase):
 
 
 class TossServiceWorkerTest(unittest.TestCase):
-    def test_cache_version_is_v36(self):
+    def test_cache_version_is_v37(self):
         sw = read(SW_JS_PATH)
-        self.assertIn("mealmaster-hotdeal-v36", sw)
-        self.assertNotIn("mealmaster-hotdeal-v35", sw)
-        self.assertIn("v36", sw)
+        self.assertIn("mealmaster-hotdeal-v37", sw)
+        self.assertNotIn("mealmaster-hotdeal-v36", sw)
+        self.assertIn("v37", sw)
 
     def test_toss_feed_is_network_first(self):
         sw = read(SW_JS_PATH)
@@ -233,6 +233,12 @@ class TossAppJsTest(unittest.TestCase):
         self.assertIn("toss-land-chip", self.src)
         self.assertIn("state.tossLandingLinks = rawToss.landingLinks || [];", self.src)
         self.assertIn("renderTossLanding();", self.src)
+        # v37: 슬림 1줄 바 — 항목별 짧은 라벨 + 초소형 서브 텍스트 + 포인트 컬러 톤 + 스크롤 힌트
+        for token in ("TOSS_LAND_META", "toss-land-ico", "toss-land-sub", "toss-land-go",
+                      "is-more", "매일 00시", "10배 보상", "새벽배송", "is-flash", "is-lowest",
+                      "is-oasis", "is-beauty", "is-home"):
+            self.assertIn(token, self.src, token)
+        self.assertNotIn("toss-land-head", self.src, "v37: 머리 제목 1줄을 빼고 배너 높이를 낮춥니다")
 
     def test_toss_expired_deals_auto_hidden(self):
         self.assertIn("var hasTimedSale = mall === 'gmarket' || mall === 'toss';", self.src)
@@ -247,7 +253,7 @@ class TossAppJsTest(unittest.TestCase):
         self.assertIn("30일 최저가", self.src)
         self.assertIn("HERO_TIERS", self.src)
         self.assertIn("mealmaster_hotdeal_likes", self.src)
-        self.assertIn("version: 'v36'", self.src)
+        self.assertIn("version: 'v37'", self.src)
 
     def test_sort_handles_null_price(self):
         self.assertIn("return ((a.price || Infinity) - (b.price || Infinity)) || (a.order - b.order);", self.src)
@@ -267,15 +273,32 @@ class TossHtmlCssTest(unittest.TestCase):
         html = read(INDEX_PATH)
         self.assertIn('id="tossLanding"', html)
         self.assertIn('aria-label="토스쇼핑 특가지면 바로가기"', html)
+        # v37: 검색창 바로 위(검색 입력·컨트롤 상자 안 첫 자식)
+        self.assertLess(html.index('id="tossLanding"'), html.index('id="searchInput"'),
+                        "토스 지면 배너는 검색창 위에 있어야 합니다")
+        controls = html.split('<div class="controls">', 1)[1]
+        self.assertEqual(controls.count('id="tossLanding"'), 1, "토스 지면 배너는 컨트롤 상자 안에 한 곳만")
+        self.assertLess(controls.index('id="tossLanding"'), controls.index('class="search-box"'))
 
     def test_css_defines_toss_styles(self):
         css = read(STYLE_PATH)
         for token in (".badge-mall.is-toss", ".badge-toss-flash", ".badge-nextday",
                       ".hero-tag.is-toss", ".chip.is-toss", ".chip.is-toss.is-active",
                       ".deal-price-toss", ".deal-rating", ".toss-landing", ".toss-land-chip",
-                      ".toss-land-badge", ".toss-land-name"):
+                      ".toss-land-ico", ".toss-land-name", ".toss-land-sub", ".toss-land-go",
+                      ".toss-land-chip.is-flash", ".toss-land-chip.is-lowest", ".toss-land-chip.is-oasis",
+                      ".toss-land-chip.is-beauty", ".toss-land-chip.is-home", ".toss-landing.is-more::after"):
             self.assertIn(token, css, token)
         self.assertIn("#2b6bff", css)
+        self.assertIn("#0064FF", css)
+        self.assertIn("#1E88FF", css)
+        # v37: 히어로 행(.hero-row)과 같은 높이·모서리·상하 패딩 (52px·14px·5px / ≥760 62px·16px·6px / ≤380 48px·12px·4px)
+        self.assertIn(".toss-landing { position: relative; height: 52px;", css)
+        self.assertRegex(css, r"\.toss-land-chip \{[^}]*height: 52px;[^}]*padding: 5px [^}]*border-radius: 14px;")
+        self.assertRegex(css, r"\.toss-landing \{ height: 62px;[^}]*\}")
+        self.assertRegex(css, r"\.toss-land-chip \{ height: 62px; padding: 6px [^}]*border-radius: 16px;")
+        self.assertRegex(css, r"\.toss-landing \{ height: 48px; \}")
+        self.assertRegex(css, r"\.toss-land-chip \{ height: 48px; padding: 4px [^}]*border-radius: 12px;")
         # 토스 상품 이미지는 크롭·가공하지 않고 원본 그대로 contain 노출
         self.assertIn(".deal-card.is-toss .deal-media img { object-fit: contain; }", css)
         self.assertIn(".deal-card.is-toss:hover .deal-media img { transform: none; }", css)

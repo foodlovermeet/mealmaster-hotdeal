@@ -6,6 +6,8 @@
    v34: G마켓 수동 엄선 특가 연동 (초록 G마켓 배지 · 온라인 최저가 · 플래시세일 · 마감 임박 · 만료 자동 숨김)
    v36: 토스쇼핑 쉐어링크 연동 (파란 토스 배지 · 선착순특가 · 30일 최저가 · 남은 시간 · 내일도착 ·
         앱에서 특가 확인 → · 토스쇼핑 특가지면 바로가기 · 가격 null 은 지어내지 않음)
+   v37: 토스쇼핑 특가지면 바로가기를 검색창 바로 위로 이동 · 히어로 행과 같은 높이의 슬림 1줄 바
+        (항목별 포인트 컬러 · 짧은 라벨 + 초소형 서브 텍스트 · 오른쪽 스크롤 힌트)
    ========================================================================== */
 (function () {
   'use strict';
@@ -1152,7 +1154,28 @@
     els.sampleBanner.hidden = state.mode !== 'sample';
   }
 
-  /* v36: 토스쇼핑 특가지면 바로가기 — 홈 상단 컴팩트 가로 스크롤 버튼 바 */
+  /* v37: 토스쇼핑 특가지면 바로가기 — 검색창 바로 위 슬림 1줄 바
+     히어로 행과 같은 높이(52/62/48px)·모서리(14/16/12px)·상하 패딩(5/6/4px)에
+     항목별 포인트 컬러 + 짧은 라벨 + 초소형 서브 텍스트 */
+  var TOSS_LAND_META = {
+    flash:  { icon: '⚡', label: '선착순특가', sub: '매일 00시', tone: 'is-flash' },
+    lowest: { icon: '💰', label: '최저가보상', sub: '10배 보상', tone: 'is-lowest' },
+    oasis:  { icon: '🌙', label: '오아시스', sub: '새벽배송', tone: 'is-oasis' },
+    beauty: { icon: '✨', label: '뷰티', sub: '특가', tone: 'is-beauty' },
+    home:   { icon: '🛍️', label: '쇼핑홈', sub: '전체', tone: 'is-home' }
+  };
+
+  function tossLandMeta(link) {
+    var meta = link && TOSS_LAND_META[link.id];
+    if (meta) return meta;
+    return {
+      icon: '🔵',
+      label: (link && link.title) || '쇼핑',
+      sub: (link && link.subtitle) || '',
+      tone: 'is-lowest'
+    };
+  }
+
   function renderTossLanding() {
     if (!els.tossLanding) return;
     var links = state.tossLandingLinks || [];
@@ -1161,18 +1184,47 @@
       els.tossLanding.innerHTML = '';
       return;
     }
-    var html = '<div class="toss-land-head"><span class="toss-land-title">🛒 토스쇼핑 특가지면 바로가기</span></div>' +
-      '<div class="toss-land-row">';
+    var html = '<div class="toss-land-row" aria-label="토스쇼핑 특가지면 바로가기">';
     links.forEach(function (link) {
-      html += '<a class="toss-land-chip" href="' + esc(safeUrl(link.url)) + '" target="_blank" rel="noopener noreferrer sponsored">' +
-        (link.badge ? '<span class="toss-land-badge">' + esc(link.badge) + '</span>' : '') +
-        '<span class="toss-land-name">' + esc(link.title) + '</span>' +
-        (link.subtitle ? '<span class="toss-land-sub">' + esc(link.subtitle) + '</span>' : '') +
+      var meta = tossLandMeta(link);
+      var label = meta.label || link.title;
+      var aria = label + (meta.sub ? ' · ' + meta.sub : '');
+      html += '<a class="toss-land-chip ' + meta.tone + '" href="' + esc(safeUrl(link.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(aria) + '">' +
+        '<span class="toss-land-ico" aria-hidden="true">' + esc(meta.icon) + '</span>' +
+        '<span class="toss-land-text">' +
+          '<span class="toss-land-name">' + esc(label) + '</span>' +
+          (meta.sub ? '<span class="toss-land-sub">' + esc(meta.sub) + '</span>' : '') +
+        '</span>' +
+        '<span class="toss-land-go" aria-hidden="true">›</span>' +
       '</a>';
     });
     html += '</div>';
     els.tossLanding.hidden = false;
     els.tossLanding.innerHTML = html;
+    bindTossLandingHint();
+  }
+
+  /* v37: 오른쪽에 더 볼 항목이 있을 때만 페이드 + 화살표 스크롤 힌트 */
+  var tossLandHintBound = false;
+
+  function updateTossLandingHint() {
+    if (!els.tossLanding) return;
+    var row = els.tossLanding.querySelector('.toss-land-row');
+    if (!row) { els.tossLanding.classList.remove('is-more'); return; }
+    var more = row.scrollWidth - row.clientWidth - row.scrollLeft > 4;
+    els.tossLanding.classList.toggle('is-more', more);
+  }
+
+  function bindTossLandingHint() {
+    var row = els.tossLanding.querySelector('.toss-land-row');
+    if (!row) return;
+    row.addEventListener('scroll', updateTossLandingHint, { passive: true });
+    if (!tossLandHintBound) {
+      tossLandHintBound = true;
+      window.addEventListener('resize', updateTossLandingHint);
+    }
+    updateTossLandingHint();
+    if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(updateTossLandingHint);
   }
 
   function renderAll() {
@@ -1708,7 +1760,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v36',
+      version: 'v37',
       computeUnitPrice: computeUnitPrice,
       formatClockKst: formatClockKst,
       formatRemaining: formatRemaining,

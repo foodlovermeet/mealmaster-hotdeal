@@ -177,11 +177,11 @@ class GmarketIsolationTest(unittest.TestCase):
 
 
 class GmarketServiceWorkerTest(unittest.TestCase):
-    def test_cache_version_is_v36(self):
+    def test_cache_version_is_v37(self):
         sw = read(SW_JS_PATH)
-        self.assertIn("mealmaster-hotdeal-v36", sw)
-        self.assertNotIn("mealmaster-hotdeal-v35", sw)
-        self.assertIn("v36", sw)
+        self.assertIn("mealmaster-hotdeal-v37", sw)
+        self.assertNotIn("mealmaster-hotdeal-v36", sw)
+        self.assertIn("v37", sw)
 
     def test_gmarket_feed_is_network_first(self):
         sw = read(SW_JS_PATH)
@@ -302,8 +302,8 @@ class GmarketAppJsTest(unittest.TestCase):
         self.assertIn("deferredInstallPrompt", self.src)
         self.assertIn("prune", self.src.lower())
 
-    def test_version_marker_is_v36(self):
-        self.assertIn("version: 'v36'", self.src)
+    def test_version_marker_is_v37(self):
+        self.assertIn("version: 'v37'", self.src)
 
 
 class GmarketHtmlCssTest(unittest.TestCase):
