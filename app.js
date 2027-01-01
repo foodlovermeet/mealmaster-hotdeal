@@ -2605,6 +2605,8 @@
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredInstallPrompt = e;
+    var modalInstallBtn = document.getElementById('installBtn');
+    if (modalInstallBtn) modalInstallBtn.hidden = false;
     renderInstallBanner();
   });
   window.addEventListener('appinstalled', function () {
@@ -2645,7 +2647,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v48',
+      version: 'v49',
       computeUnitPrice: computeUnitPrice,
       computeUnitPriceLabel: computeUnitPriceLabel,
       formatClockKst: formatClockKst,

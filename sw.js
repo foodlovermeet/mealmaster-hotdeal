@@ -9,12 +9,13 @@
 /* v46: style.css/app.js 캐시버스팅(?v=46) 추가 및 섹션 제목 줄바꿈 방지 */
 /* v47: 카운트다운 초압축(펼쳐보기 잘림 방지) · 공유/하트 미니화 · 카드 하단 빈 여백 제거 */
 /* v48: 카드 높이 통일(stretch) 원복 · 섹션 위아래 여백 축소(24→12px / 10→6px) */
-var CACHE_NAME = 'mealmaster-hotdeal-v48';
+/* v49: 카드 추가 슬림화(썸네일 70/60px · 제목 1줄) · beforeinstallprompt 즉시 버튼 노출 */
+var CACHE_NAME = 'mealmaster-hotdeal-v49';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=48',
-  './app.js?v=48',
+  './style.css?v=49',
+  './app.js?v=49',
   './manifest.json',
   './assets/mealmaster-avatar.jpg',
   './icons/icon-192.png',

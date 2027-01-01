@@ -844,7 +844,7 @@ img { display: block; max-width: 100%; }
 .deal-media {
   position: relative;
   aspect-ratio: auto;
-  height: 84px;
+  height: 70px;
   background: #fdf3ec;
   overflow: hidden;
 }
@@ -1003,18 +1003,18 @@ img { display: block; max-width: 100%; }
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 6px 7px 7px;
+  padding: 4px 6px 5px;
 }
 
 .deal-title {
-  margin: 0 0 3px;
-  font-size: 11px;
+  margin: 0 0 2px;
+  font-size: 10.5px;
   font-weight: 500;
-  line-height: 1.28;
+  line-height: 1.2;
   letter-spacing: -0.01em;
   color: #2a2d33;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-height: 0;
@@ -1042,13 +1042,13 @@ img { display: block; max-width: 100%; }
 }
 .deal-discount.is-drop { background: var(--drop); }
 .deal-price {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 900;
   letter-spacing: -0.02em;
   color: var(--price-red);
 }
 .deal-original {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 500;
   color: #9b918b;
   text-decoration: line-through;
@@ -1087,9 +1087,9 @@ img { display: block; max-width: 100%; }
 /* v26: 단가 보조 텍스트 (1개당 / 100g당 / 100ml당) */
 .deal-unit {
   margin: 0;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
   letter-spacing: -0.02em;
   color: var(--sub);
   white-space: nowrap;
@@ -1590,7 +1590,7 @@ a.modal-btn { text-decoration: none; }
 
 /* 카드: 평점·상품평 수 + '앱에서 특가 확인 →' 버튼 (가격을 지어내지 않음) */
 .deal-rating { margin: 0 0 2px; font-size: 10px; font-weight: 600; line-height: 1.2; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.deal-price-toss { display: none; }
+.deal-price-toss, .pop-price-toss { display: none; }
 .deal-card.is-toss .deal-cta { color: #1d4ed8; }
 
 /* v37: 검색창 바로 위 — 토스쇼핑 특가지면 바로가기 (슬림 1줄 가로 스크롤)
@@ -1830,7 +1830,7 @@ a.modal-btn { text-decoration: none; }
   display: block;
   width: 100%;
   aspect-ratio: auto;
-  height: 70px;
+  height: 60px;
   overflow: hidden;
   background: linear-gradient(160deg, #fff6ef, #ffe7da);
 }
