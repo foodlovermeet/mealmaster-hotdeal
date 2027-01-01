@@ -1,6 +1,6 @@
 /* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·gmarket_deals.json·config.json 네트워크 우선) */
-/* v34: G마켓 수동 엄선 특가(data/gmarket_deals.json) 연동 (셸 캐시 갱신) */
-var CACHE_NAME = 'mealmaster-hotdeal-v34';
+/* v35: 상단·하단 G마켓 큐레이터 대가성 문구 추가 (셸 캐시 갱신) */
+var CACHE_NAME = 'mealmaster-hotdeal-v35';
 var SHELL_ASSETS = [
   './',
   './index.html',
