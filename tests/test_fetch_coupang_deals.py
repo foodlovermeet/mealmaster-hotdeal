@@ -66,6 +66,9 @@ class FetchCoupangDealsTest(unittest.TestCase):
         # 실제 data/gmarket_deals.json(다른 작업이 동시에 수정)과 격리: 테스트에서는 없는 임시 경로
         self.gmarket_path = os.path.join(self.tmpdir, "gmarket_deals.json")
         self.mod.GMARKET_DEALS_PATH = self.gmarket_path
+        # v36: 실제 data/toss_deals.json 과도 격리
+        self.toss_path = os.path.join(self.tmpdir, "toss_deals.json")
+        self.mod.TOSS_DEALS_PATH = self.toss_path
         self.telegram_calls = []
         self.telegram_handler = lambda token, method, payload: {"ok": True}
         self.sleeps = []

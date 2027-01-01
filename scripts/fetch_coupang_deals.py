@@ -56,6 +56,8 @@ SENT_TELEGRAM_PATH = os.path.join(REPO_ROOT, "data", "sent_telegram.json")
 PRICE_HISTORY_PATH = Path(REPO_ROOT) / "data" / "price_history.json"
 # G마켓 수동 엄선 특가(읽기 전용) — 이 스크립트는 절대 쓰지 않는다
 GMARKET_DEALS_PATH = os.path.join(REPO_ROOT, "data", "gmarket_deals.json")
+# v36: 토스쇼핑 쉐어링크 특가(읽기 전용) — 이 스크립트는 절대 쓰지 않는다
+TOSS_DEALS_PATH = os.path.join(REPO_ROOT, "data", "toss_deals.json")
 
 # 30일 가격 추적: 하루 1개 최저가 포인트만 보관, 30일 지난 포인트·60일 미관측 상품은 정리
 PRICE_HISTORY_DAYS = 30
@@ -84,6 +86,18 @@ GMARKET_CURATOR_DISCLOSURE = (
 TELEGRAM_GMARKET_HINT = (
     "<blockquote><b>💡 쿠폰·스타배송 등 추가 혜택은 결제 단계에서 꼭 확인해 보세요!</b></blockquote>"
 )
+# v36: 토스쇼핑 쉐어링크 딜 전용 대가성 문구 (쿠팡·G마켓 문구 0건)
+TOSS_SHARELINK_DISCLOSURE = (
+    "※ 이 게시물은 토스쇼핑 쉐어링크 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+)
+# 토스쇼핑 딜 캡션 하단 안내 (가격은 앱에서 확인)
+TELEGRAM_TOSS_HINT = (
+    "<blockquote><b>💡 토스쇼핑 특가는 앱에서 최종 가격을 꼭 확인해 보세요!</b></blockquote>"
+)
+# 토스쇼핑 딜 텔레그램 발송: 1회 최대 5건, 발송 이력은 price_history.json _meta.sentTossIds 에 최근 500개 유지
+TOSS_TELEGRAM_MAX_PER_RUN = 5
+TOSS_SENT_META_KEY = "sentTossIds"
+TOSS_SENT_LIMIT = 500
 # G마켓 딜 텔레그램 발송: 1회 최대 5건, 발송 이력은 price_history.json _meta.sentGmarketIds 에 최근 500개 유지
 GMARKET_TELEGRAM_MAX_PER_RUN = 5
 GMARKET_SENT_META_KEY = "sentGmarketIds"
@@ -871,11 +885,14 @@ def telegram_disclosure_for(deal):
     """딜 출처(mall)에 맞는 텔레그램 대가성 문구.
 
     쿠팡 딜은 TELEGRAM_CAPTION_DISCLOSURE, G마켓 딜(mall == "gmarket")은
-    GMARKET_CURATOR_DISCLOSURE 를 돌려준다. 향후 G마켓 딜을 텔레그램으로
-    보낼 때도 반드시 이 헬퍼(또는 같은 문구)를 캡션 하단에 붙인다.
+    GMARKET_CURATOR_DISCLOSURE, 토스쇼핑 딜(mall == "toss")은
+    TOSS_SHARELINK_DISCLOSURE 를 돌려준다.
     """
-    if str((deal or {}).get("mall") or "").strip().lower() == "gmarket":
+    mall = str((deal or {}).get("mall") or "").strip().lower()
+    if mall == "gmarket":
         return GMARKET_CURATOR_DISCLOSURE
+    if mall == "toss":
+        return TOSS_SHARELINK_DISCLOSURE
     return TELEGRAM_CAPTION_DISCLOSURE
 
 
@@ -899,9 +916,70 @@ def build_telegram_caption(deal, now=None):
     price = to_int(deal.get("price"))
     if len(title) > TELEGRAM_TITLE_LIMIT:
         title = title[:TELEGRAM_TITLE_LIMIT - 1] + "…"
+    stamp = kst_now(now).strftime("%H:%M")
+
+    if str(deal.get("mall") or "").strip().lower() == "toss":
+        # v36: 토스쇼핑 쉐어링크 특가 — 가격이 없으면(앱에서 특가 확인) 지어내지 않고 그대로 표기한다.
+        # 쿠팡·G마켓 문구는 일절 넣지 않고, 토스 전용 대가성 문구만 붙인다.
+        tags = ["토스"]
+        if deal.get("flashSale"):
+            tags.append("선착순특가")
+        if deal.get("isNextDay"):
+            tags.append("내일도착")
+        header = "🔥 식단선생 핫딜 · " + " · ".join(tags)
+
+        top_lines = []
+        if deal.get("flashSale"):
+            top_lines.append("⚡ <b>선착순특가!</b>")
+        if deal.get("isLowest30d"):
+            top_lines.append("📉 <b>30일 최저가!</b>")
+        if price > 0:
+            price_line = "💰 <b><u>%s</u></b>" % "{:,}원".format(price)
+        else:
+            price_line = "💰 <b>앱에서 특가 확인</b>"
+        try:
+            rating = float(deal.get("rating") or 0)
+        except (TypeError, ValueError):
+            rating = 0.0
+        review_count = to_int(deal.get("reviewCount"))
+        rating_line = ""
+        if rating > 0:
+            rating_line = "⭐ %s" % ("%g" % rating)
+            if review_count > 0:
+                rating_line += " (%s)" % "{:,}".format(review_count)
+
+        footer_lines = ["🕒 %s KST 확인" % stamp]
+        expires_text = format_gmarket_expiry(deal.get("expiresAt"))
+        if expires_text:
+            footer_lines.append("⏰ 마감 %s KST" % expires_text)
+        footer_lines.append(TELEGRAM_TOSS_HINT)
+        footer_lines.append(telegram_disclosure_for(deal))
+        footer = "\n".join(footer_lines)
+        tail = footer
+        if url.startswith("http"):
+            tail = "👇 토스쇼핑에서 바로 보기\n%s\n%s" % (html.escape(url), footer)
+
+        def compose_toss(title_text, header_text):
+            body = list(top_lines)
+            body.append("<b>%s</b>" % html.escape(header_text))
+            if title_text:
+                body.append(html.escape(title_text))
+            body.append(price_line)
+            if rating_line:
+                body.append(rating_line)
+            return "\n".join(body) + "\n" + tail
+
+        caption = compose_toss(title, header)
+        if len(caption) > TELEGRAM_CAPTION_LIMIT:
+            # 제목·본문 쪽만 줄인다: 제목 → 헤더 순. URL 블록과 footer(대가성 문구)는 남긴다.
+            title = fit_escaped_text(title, TELEGRAM_CAPTION_LIMIT - len(compose_toss("", header)))
+            caption = compose_toss(title, header)
+            if len(caption) > TELEGRAM_CAPTION_LIMIT:
+                header = fit_escaped_text(header, TELEGRAM_CAPTION_LIMIT - len(compose_toss("", "")))
+                caption = compose_toss("", header)
+        return caption
 
     is_gmarket = str(deal.get("mall") or "").strip().lower() == "gmarket"
-    stamp = kst_now(now).strftime("%H:%M")
 
     if is_gmarket:
         # G마켓 엄선 특가: 온라인 최저가·플래시세일 배지 강조, 쿠폰가·스타배송 표시,
@@ -1388,6 +1466,181 @@ def notify_gmarket_telegram(gmarket_path=None, history_path=None, now=None):
         return 0
 
 
+def load_toss_deals(path=None):
+    """data/toss_deals.json → 딜 원본 목록(읽기 전용). 파일이 없거나 잘못되면 []. """
+    path = os.fspath(path or TOSS_DEALS_PATH)
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return []
+    deals = data.get("deals") if isinstance(data, dict) else data
+    if not isinstance(deals, list):
+        return []
+    return [item for item in deals if isinstance(item, dict)]
+
+
+def normalize_toss_deal(raw):
+    """toss_deals.json 항목 1건을 텔레그램 캡션/전송용 딜로 정규화. 부적합하면 None.
+
+    토스쇼핑은 웹에 가격이 없으면 price 가 null(앱에서 특가 확인)이므로 가격 0 을 허용하고
+    지어내지 않는다. 제목·링크가 없으면 None.
+    """
+    if not isinstance(raw, dict):
+        return None
+    title = str(raw.get("title") or "").strip()
+    url = str(raw.get("affiliateUrl") or raw.get("url") or "").strip()
+    if not title or not url.startswith("http"):
+        return None
+    price = to_int(raw.get("price"))
+    if price < 0:
+        price = 0
+    deal_id = str(raw.get("id") or "").strip()
+    if not deal_id:
+        deal_id = "toss-" + hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
+    image = str(raw.get("imageUrl") or raw.get("image") or "").strip()
+    if not image.startswith("http"):
+        image = ""
+    expires = raw.get("expiresAt")
+    try:
+        rating = float(raw.get("rating") or 0)
+    except (TypeError, ValueError):
+        rating = 0.0
+    return {
+        "id": deal_id,
+        "mall": "toss",
+        "title": title,
+        "price": price,
+        "image": image,
+        "imageUrl": image,
+        "url": url,
+        "affiliateUrl": url,
+        "flashSale": bool(raw.get("flashSale")),
+        "isLowest30d": bool(raw.get("lowest30d") if raw.get("lowest30d") is not None else raw.get("isLowest30d")),
+        "isNextDay": bool(raw.get("isNextDay")),
+        "rating": rating,
+        "reviewCount": to_int(raw.get("reviewCount")),
+        "expiresAt": expires.strip() if isinstance(expires, str) else "",
+        "category": str(raw.get("category") or "").strip(),
+    }
+
+
+def is_toss_deal_expired(deal, now=None):
+    """expiresAt <= now 이면 True. expiresAt 이 없거나 파싱 불가면 만료로 보지 않는다."""
+    expires = parse_utc_timestamp(str((deal or {}).get("expiresAt") or "").strip())
+    if expires is None:
+        return False
+    return expires <= _utc_now(now)
+
+
+def toss_priority(deal):
+    """토스 발송 우선순위: 선착순특가 → 30일 최저가 → 내일도착 → 평점 → 상품평 수 → ID."""
+    return (
+        0 if deal.get("flashSale") else 1,
+        0 if deal.get("isLowest30d") else 1,
+        0 if deal.get("isNextDay") else 1,
+        -(float(deal.get("rating") or 0)),
+        -to_int(deal.get("reviewCount")),
+        str(deal.get("id") or ""),
+    )
+
+
+def pick_toss_deals(candidates, limit=None):
+    """신규 토스 딜 중 우선순위 상위 N개(기본 5개)만 고른다."""
+    limit = TOSS_TELEGRAM_MAX_PER_RUN if limit is None else max(0, int(limit))
+    return sorted(candidates, key=toss_priority)[:limit]
+
+
+def load_sent_toss_ids(path=None):
+    """price_history.json `_meta.sentTossIds` 에 기록된 토스 발송 ID 목록."""
+    meta = load_price_history_meta(os.fspath(path) if path else None)
+    ids = meta.get(TOSS_SENT_META_KEY)
+    if not isinstance(ids, list):
+        return []
+    result = []
+    seen = set()
+    for value in ids:
+        text = str(value).strip()
+        if text and text not in seen:
+            seen.add(text)
+            result.append(text)
+    return result
+
+
+def save_sent_toss_ids(ids, path=None, now=None):
+    """토스 발송 ID 를 price_history.json `_meta.sentTossIds` 에 최근 500개만 저장.
+
+    기존 _meta(예: morningDigestDate · sentGmarketIds)는 보존한다.
+    """
+    path = os.fspath(path or PRICE_HISTORY_PATH)
+    now = _utc_now(now)
+    meta = load_price_history_meta(path)
+    cleaned = []
+    seen = set()
+    for value in ids:
+        text = str(value).strip()
+        if text and text not in seen:
+            seen.add(text)
+            cleaned.append(text)
+    meta[TOSS_SENT_META_KEY] = cleaned[-TOSS_SENT_LIMIT:]
+    products = load_price_history(path, today=now.date())
+    save_price_history(products, path=path, now=now, meta=meta)
+
+
+def notify_toss_telegram(toss_path=None, history_path=None, now=None):
+    """data/toss_deals.json 의 유효한 신규 토스쇼핑 딜을 텔레그램으로 최대 5건 전송.
+
+    - TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 가 없으면 조용히 0 반환.
+    - expiresAt <= now 인 만료 딜은 보내지 않는다.
+    - 발송 이력은 price_history.json `_meta.sentTossIds`(최근 500개)로 관리해
+      중복 발송 0건을 보장한다.
+    - toss_deals.json 은 읽기만 한다. 어떤 실패도 예외를 밖으로 던지지 않는다.
+    """
+    token, chat_id = telegram_config()
+    if not token or not chat_id:
+        return 0
+    now_kst = kst_now(now)
+    history_path = os.fspath(history_path or PRICE_HISTORY_PATH)
+    try:
+        sent_ids = load_sent_toss_ids(history_path)
+        sent_set = set(sent_ids)
+        candidates = []
+        seen = set()
+        for raw in load_toss_deals(toss_path):
+            deal = normalize_toss_deal(raw)
+            if not deal or deal["id"] in seen:
+                continue
+            seen.add(deal["id"])
+            if is_toss_deal_expired(deal, now=now_kst):
+                continue
+            if deal["id"] in sent_set:
+                continue
+            candidates.append(deal)
+        if not candidates:
+            log("토스 텔레그램: 발송할 신규 딜 없음")
+            return 0
+
+        targets = pick_toss_deals(candidates)
+        newly_sent = []
+        for deal in targets:
+            try:
+                send_telegram_deal(token, chat_id, deal, now=now_kst)
+                newly_sent.append(deal["id"])
+            except Exception as exc:  # noqa: BLE001
+                log("토스 텔레그램 발송 실패 [%s]: %s" % (deal["id"], exc))
+        log("토스 텔레그램: 신규 %d건 중 %d건 발송" % (len(candidates), len(newly_sent)))
+
+        if newly_sent:
+            try:
+                save_sent_toss_ids(sent_ids + newly_sent, path=history_path, now=now_kst)
+            except OSError as exc:
+                log("토스 텔레그램: 발송 기록 저장 실패: %s" % exc)
+        return len(newly_sent)
+    except Exception as exc:  # noqa: BLE001
+        log("토스 텔레그램 알림 건너뜀: %s" % exc)
+        return 0
+
+
 def main():
     access_key = os.environ.get("COUPANG_ACCESS_KEY", "").strip()
     secret_key = os.environ.get("COUPANG_SECRET_KEY", "").strip()
@@ -1505,6 +1758,12 @@ def main():
         notify_gmarket_telegram()
     except Exception as exc:  # noqa: BLE001
         log("G마켓 텔레그램 알림 건너뜀: %s" % exc)
+
+    # v36: 토스쇼핑 쉐어링크 특가 텔레그램 알림 (유효한 신규 딜만 · 1회 최대 5건 · price_history.json _meta 기록)
+    try:
+        notify_toss_telegram()
+    except Exception as exc:  # noqa: BLE001
+        log("토스 텔레그램 알림 건너뜀: %s" % exc)
     return 0
 
 

@@ -132,6 +132,8 @@ class GmarketIsolationTest(unittest.TestCase):
         with open(temp_gmarket, "w", encoding="utf-8") as handle:
             handle.write(read(GMARKET_PATH))
         mod.GMARKET_DEALS_PATH = temp_gmarket
+        # v36: 토스 특가 파일도 임시 경로로 격리(테스트에서는 없는 파일)
+        mod.TOSS_DEALS_PATH = os.path.join(tmpdir, "toss_deals.json")
         before = read(temp_gmarket)
         mod.time.sleep = lambda seconds: None
 
@@ -175,11 +177,11 @@ class GmarketIsolationTest(unittest.TestCase):
 
 
 class GmarketServiceWorkerTest(unittest.TestCase):
-    def test_cache_version_is_v35(self):
+    def test_cache_version_is_v36(self):
         sw = read(SW_JS_PATH)
-        self.assertIn("mealmaster-hotdeal-v35", sw)
-        self.assertNotIn("mealmaster-hotdeal-v34", sw)
-        self.assertIn("v35", sw)
+        self.assertIn("mealmaster-hotdeal-v36", sw)
+        self.assertNotIn("mealmaster-hotdeal-v35", sw)
+        self.assertIn("v36", sw)
 
     def test_gmarket_feed_is_network_first(self):
         sw = read(SW_JS_PATH)
@@ -280,7 +282,8 @@ class GmarketAppJsTest(unittest.TestCase):
         self.assertIn("category === '생수·음료'", self.src)
 
     def test_unit_price_manual_text_and_mixed_volume(self):
-        self.assertIn("(deal.mall === 'gmarket' && deal.unitPriceText) || computeUnitPrice", self.src)
+        # v36: 가격 미노출 토스(hiddenPrice)는 단가 계산을 생략하고, G마켓 unitPriceText 우선은 그대로
+        self.assertIn("(deal.mall === 'gmarket' && deal.unitPriceText) || (hiddenPrice ? '' : computeUnitPrice", self.src)
         self.assertIn("comboRe", self.src)
         self.assertIn("100ml당 ' + mixedPer100ml", self.src)
         self.assertIn("100g당 ' + mixedPer100g", self.src)
@@ -299,8 +302,8 @@ class GmarketAppJsTest(unittest.TestCase):
         self.assertIn("deferredInstallPrompt", self.src)
         self.assertIn("prune", self.src.lower())
 
-    def test_version_marker_is_v34(self):
-        self.assertIn("version: 'v34'", self.src)
+    def test_version_marker_is_v36(self):
+        self.assertIn("version: 'v36'", self.src)
 
 
 class GmarketHtmlCssTest(unittest.TestCase):
@@ -308,7 +311,9 @@ class GmarketHtmlCssTest(unittest.TestCase):
         html = read(INDEX_PATH)
         self.assertIn("G마켓 엄선 특가", html)
         self.assertIn("G마켓 특가는 식단선생이 직접 골라 올린 엄선 핫딜", html)
-        self.assertIn("이 페이지는 쿠팡 파트너스 · G마켓 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.", html)
+        # v36: 쿠팡 파트너스 · G마켓 큐레이터 · 토스쇼핑 쉐어링크 3사 대가성 문구 (상단·하단)
+        disclosure = "이 페이지는 쿠팡 파트너스 · G마켓 큐레이터 · 토스쇼핑 쉐어링크 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+        self.assertEqual(html.count(disclosure), 2)
         # 기존 요청 사항 유지
         self.assertIn("인플루언서 초특가딜", html)
         self.assertIn("와우할인과 쿠폰은 별도로 적용되어", html)

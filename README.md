@@ -14,18 +14,22 @@
 ├── index.html                       # 페이지 마크업 (B안 · 2열 핫딜 앱 스타일)
 ├── mealmaster-app.html              # 식단선생 월간 식단표 앱 HTML 보존본 (2026-12-31 업로드분)
 ├── style.css                        # 코랄·오렌지 커머스 UI 스타일
-├── app.js                           # deals.json · gmarket_deals.json 로드 · 필터/정렬/검색 · 모달 · 탭바
+├── app.js                           # deals.json · gmarket_deals.json · toss_deals.json 로드 · 필터/정렬/검색 · 모달 · 탭바
 ├── manifest.json                    # PWA 매니페스트
-├── sw.js                            # 서비스 워커 (오프라인 셸 + deals.json·gmarket_deals.json 최신 우선)
+├── sw.js                            # 서비스 워커 (오프라인 셸 + deals.json·gmarket_deals.json·toss_deals.json 최신 우선)
 ├── icons/                           # PWA 아이콘 (192·512·maskable·apple-touch)
 ├── data/deals.json                  # 쿠팡 핫딜 데이터 (mode: sample → live, 30분 자동 갱신)
 ├── data/gmarket_deals.json          # G마켓 수동 엄선 특가 (v34 · 쿠팡 자동 갱신과 분리)
+├── data/toss_deals.json             # 토스쇼핑 쉐어링크 특가 + 지면 링크 (v36 · 쿠팡 자동 갱신과 분리)
 ├── data/price_history.json          # 상품별 30일 가격 추적 기록 (하루 1개 최저가 포인트)
 ├── data/config.json                 # 알림 채널·추천상품 링크 설정 (텔레그램·뮤즈)
 ├── data/sent_telegram.json          # 텔레그램 알림 발송 기록 (TELEGRAM_* 설정 시 자동 생성)
 ├── scripts/fetch_coupang_deals.py   # 쿠팡파트너스 OpenAPI 수집 스크립트 (표준 라이브러리만)
 ├── tests/test_fetch_coupang_deals.py # fetch 스크립트 단위 테스트 (mock 응답)
 ├── tests/test_gmarket_integration.py # G마켓 연동(v34) 테스트 (데이터 스키마·분리·sw/앱 확인)
+├── tests/test_gmarket_telegram.py   # G마켓 딜 텔레그램 자동 발송 테스트 (mock)
+├── tests/test_toss_integration.py   # 토스쇼핑 연동(v36) 테스트 (데이터 스키마·분리·sw/앱 확인)
+├── tests/test_toss_telegram.py      # 토스쇼핑 딜 텔레그램 자동 발송 테스트 (mock)
 ├── .github/workflows/update-deals.yml  # 30분마다 자동 갱신 워크플로
 └── .nojekyll                        # GitHub Pages Jekyll 처리 비활성화
 ```
@@ -140,8 +144,68 @@
 - **G마켓 칩**: 상단 1줄 필터 칩 (`전체` 바로 뒤)과 하단 `카테고리` 모달의 `특가 · 배송` 그룹에 `G마켓` 항목이 동기화되며, 만료 전 G마켓 딜이 0개면 자동으로 숨겨집니다.
 - **카드/히어로 배지**: 초록 `G마켓` 배지 · `온라인 최저가`(빨강) · `플래시세일`(파랑) · 마감까지 남은 시간(카드 배지 `⏰ 2시간 남음`, 히어로는 CTA 알약 `⏰ 2시간 남음 →`). G마켓 카드에는 쿠팡의 `와우가?`/`쿠폰가?` 대신 `badge`(예: `쿠폰가`) · `스타배송` 알약이 표시됩니다.
 - **단가**: `unitPriceText` 가 있으면 그 문구를, 없으면 `computeUnitPrice` 가 제목의 `210mlx30캔 + 355ml 24캔` 같은 혼합 구성을 용량 합산해 `100ml당`/`100g당`으로 계산합니다.
-- **서비스 워커**: `sw.js` 캐시 `mealmaster-hotdeal-v34` 부터 `data/gmarket_deals.json` 도 `deals.json` 처럼 네트워크 우선(실패 시 캐시 대체)으로 읽습니다.
+- **서비스 워커**: `sw.js` 캐시 `mealmaster-hotdeal-v36` 부터 `data/gmarket_deals.json` · `data/toss_deals.json` 도 `deals.json` 처럼 네트워크 우선(실패 시 캐시 대체)으로 읽습니다.
 - **분리 보장**: `scripts/fetch_coupang_deals.py` 와 `.github/workflows/update-deals.yml` 은 `gmarket_deals.json` 을 쓰거나 `git add` 하지 않습니다.
+
+## 토스쇼핑 쉐어링크 특가 (`data/toss_deals.json`, v36)
+
+토스쇼핑 쉐어링크에서 **직접 발급받은 정식 단축 링크**(`https://toss.shopping/_m/...`)만 담는, 쿠팡·G마켓과 완전히 분리된 파일입니다. 파일 루트는 `{ "updatedAt": "<ISO 8601>", "landingLinks": [...], "deals": [...] }` 입니다.
+
+```json
+{
+  "updatedAt": "2027-01-01T11:17:05+09:00",
+  "landingLinks": [
+    {
+      "id": "flash",
+      "title": "선착순특가",
+      "subtitle": "매일 00시, 한정 수량 특가",
+      "url": "https://toss.shopping/_m/Bivfn8vb",
+      "badge": "선착순"
+    }
+  ],
+  "deals": [
+    {
+      "id": "toss-NoZnX0q1",
+      "mall": "toss",
+      "title": "농심 신라면, 120g, 20개",
+      "price": null,
+      "imageUrl": "https://resources-fe.toss.im/image-optimize/...",
+      "affiliateUrl": "https://toss.shopping/_m/NoZnX0q1",
+      "category": "라면·간식",
+      "rating": 4.8,
+      "reviewCount": 20272,
+      "flashSale": true,
+      "lowest30d": true,
+      "isNextDay": false,
+      "expiresAt": "2027-01-01T23:59:59+09:00",
+      "createdAt": "2027-01-01T11:17:05+09:00",
+      "updatedAt": "2027-01-01T11:17:05+09:00"
+    }
+  ]
+}
+```
+
+| 필드 | 필수 | 설명 |
+| --- | --- | --- |
+| `landingLinks[].url` | ✔ | 토스쇼핑 쉐어링크에서 발급한 지면 링크 (`https://toss.shopping/_m/...`) |
+| `landingLinks[].title` / `subtitle` / `badge` | ✔/–/– | 홈 상단 `토스쇼핑 특가지면 바로가기` 버튼 바 문구 |
+| `deals[].id` | ✔ | 고유 ID (찜하기·중복 제거·텔레그램 발송 기록 키) |
+| `deals[].mall` | ✔ | `"toss"` |
+| `deals[].title` | ✔ | 상품명 |
+| `deals[].price` | ✔ | 특가(원) 또는 **`null`**. 웹에 가격이 없으면(앱에서 가격 보기) 절대 지어내지 않고 `null` 로 두며, 화면에는 `앱에서 특가 확인 →` 버튼이 나옵니다 |
+| `deals[].imageUrl` | – | 토스가 제공하는 원본 이미지 URL 그대로 (크롭·합성·가공 금지) |
+| `deals[].affiliateUrl` | ✔ | 토스쇼핑 쉐어링크 정식 발급 링크 (`https://toss.shopping/_m/...`) |
+| `deals[].category` | ✔ | 기존 8개 품목 카테고리 중 하나 (`육류·닭` `수산물` `밀키트·간편식` `라면·간식` `생수·음료` `주방가전` `생활가전` `생활잡화`) |
+| `deals[].rating` / `reviewCount` | – | 평점 · 상품평 수 (카드에 `★ 4.8 (20,272)` 로 표시) |
+| `deals[].flashSale` | – | `선착순특가` 배지 |
+| `deals[].lowest30d` | – | `지금 30일 내 최저가예요` → `📉 30일 최저가` 배지 |
+| `deals[].isNextDay` | – | `내일도착` 배지 |
+| `deals[].expiresAt` | – | 하루특가 마감 시각 ISO 8601 (`+09:00`) 또는 `null`. 남은 시간 배지(`⏰ N시간 남음`) 표시, `expiresAt <= now` 인 딜은 목록·칩·모달에서 자동 숨김(30초마다 재검사) |
+
+- **토스 칩**: 상단 1줄 필터 칩 (`G마켓` 바로 뒤, 파란 `토스 N`)과 하단 `카테고리` 모달의 `특가 · 배송` 그룹에 `토스 N개` 로 동기화되며, 만료 전 토스 딜이 0개면 자동으로 숨겨집니다.
+- **카드**: 파란 `토스` 배지 · `선착순특가` · `⏰ 남은 시간` · `내일도착` · `📉 30일 최저가` 배지, 평점·상품평 수, 가격이 `null` 이면 `앱에서 특가 확인 →` 버튼. 이미지는 원본 그대로 노출하며 크롭·가공하지 않습니다.
+- **섹션**: 홈에 `토스 선착순특가` 섹션이 추가되고, 검색창 아래에 `토스쇼핑 특가지면 바로가기` 컴팩트 가로 스크롤 버튼 바(`선착순특가` · `최저가보상` · `오아시스 새벽배송` · `뷰티` · `쇼핑홈`)가 붙습니다.
+- **분리 보장**: `scripts/fetch_coupang_deals.py` 와 `.github/workflows/update-deals.yml` 은 `toss_deals.json` 을 쓰거나 `git add` 하지 않습니다(텔레그램 발송을 위해 읽기만 함).
 
 ## 알림 채널·링크 설정 (`data/config.json`)
 
@@ -184,6 +248,7 @@
 - **야간 무음(v26)**: KST **22:00 ~ 07:59** 사이에는 모든 텔레그램 payload 에 `disable_notification: true` 가 자동으로 붙어 알림 소리 없이 조용히 전송됩니다(`08:00 ~ 21:59` 는 `false` — 소리 켜기).
 - **아침 8시 `오늘의 특가 TOP 5` 묶음(v26)**: KST **08:00 ~ 10:59** 사이 아직 오늘 묶음이 안 나갔으면, 골드박스 딜 상위 5개(① 30일 최저가 ② 할인율·하락률 ③ 높은 가격 순)를 HTML 텍스트 1건(`sendMessage`, `disable_web_page_preview: true`)으로 묶어 보냅니다. 제목은 `☀️ [식단선생] 오늘의 특가 TOP 5`, 각 줄은 `1. 상품명 — <b>가격원</b> (링크)`, 하단은 `💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!` + `🕒 HH:MM KST 기준` + `※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`(`TELEGRAM_DIGEST_FOOTER`) 입니다. 발송에 성공하면 `data/price_history.json` 의 `_meta.morningDigestDate` 에 오늘 KST 날짜(`YYYY-MM-DD`)를 기록해 **하루 1번만** 나가고, 실패하면 기록하지 않아 다음 실행(30분 뒤)에서 다시 시도합니다.
 - **G마켓 딜 텔레그램 대가성 문구(v34)**: 향후 G마켓 수동 엄선 특가를 텔레그램으로 보낼 때는 `telegram_disclosure_for(deal)` 헬퍼(또는 `GMARKET_CURATOR_DISCLOSURE` 상수)를 써서 `※ 이 게시물은 G마켓 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.` 를 캡션 맨 아래에 반드시 붙입니다. 1024자 캡션 트림에서도 제목·본문만 줄고 이 대가성 문구는 잘리지 않습니다.
+- **토스쇼핑 딜 텔레그램(v36)**: `data/toss_deals.json` 의 유효한 신규 딜을 `notify_toss_telegram()` 이 `@allmasterhotdeal` 로 자동 발송합니다. 발송 이력은 `data/price_history.json` `_meta.sentTossIds`(최근 500개 유지), 1회 최대 5건, 만료(`expiresAt <= now`) 딜 제외, 야간 무음(22:00~07:59), 평문 URL, `price` 가 `null` 이면 `앱에서 특가 확인` 으로 표기합니다. 대가성 문구는 토스 전용 `※ 이 게시물은 토스쇼핑 쉐어링크 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`(`TOSS_SHARELINK_DISCLOSURE`) 하나만 붙고 쿠팡·G마켓 문구는 0건입니다. 이미지 `sendPhoto` 실패 시 `sendMessage` 로 폴백합니다.
 - **실패해도 안전**: 텔레그램 오류는 로그만 남기고 무시하므로 `data/deals.json` 갱신은 절대 실패하지 않습니다.
 - 참고: 워크플로 커밋 단계는 `data/deals.json` 만 커밋하므로 `data/sent_telegram.json` 은 CI 실행 사이에 유지되지 않습니다. 그래서 CI 중복 방지는 직전 `deals.json` 의 ID 비교가 기준이며, `sent_telegram.json` 은 로컬 실행에서 추가로 중복을 막습니다.
 - 채널 공개 링크(`https://t.me/...`)가 생기면 `data/config.json` 의 `telegramChannelUrl` 에 넣어주세요.

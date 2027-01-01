@@ -81,6 +81,9 @@ class GmarketTelegramTest(unittest.TestCase):
         self.mod.SENT_TELEGRAM_PATH = self.sent_path
         self.mod.PRICE_HISTORY_PATH = self.mod.Path(self.history_path)
         self.mod.GMARKET_DEALS_PATH = self.gmarket_path
+        # v36: 실제 data/toss_deals.json 과도 격리 (테스트에서는 없는 임시 경로)
+        self.toss_path = os.path.join(self.tmpdir, "toss_deals.json")
+        self.mod.TOSS_DEALS_PATH = self.toss_path
         self.mod.time.sleep = lambda seconds: None
 
         self.telegram_calls = []

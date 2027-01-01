@@ -1,6 +1,6 @@
-/* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·gmarket_deals.json·config.json 네트워크 우선) */
-/* v35: 상단·하단 G마켓 큐레이터 대가성 문구 추가 (셸 캐시 갱신) */
-var CACHE_NAME = 'mealmaster-hotdeal-v35';
+/* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·gmarket_deals.json·toss_deals.json·config.json 네트워크 우선) */
+/* v36: 토스쇼핑 쉐어링크 특가(data/toss_deals.json) 연동 · 3사 대가성 문구 (셸 캐시 갱신) */
+var CACHE_NAME = 'mealmaster-hotdeal-v36';
 var SHELL_ASSETS = [
   './',
   './index.html',
@@ -40,8 +40,8 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(request.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
 
-  /* 핫딜 데이터·설정(쿠팡 deals.json · G마켓 gmarket_deals.json · 텔레그램/뮤즈 링크)은 항상 최신 우선, 실패 시 캐시로 대체 */
-  if (url.pathname.indexOf('/data/deals.json') !== -1 || url.pathname.indexOf('/data/gmarket_deals.json') !== -1 || url.pathname.indexOf('/data/config.json') !== -1) {
+  /* 핫딜 데이터·설정(쿠팡 deals.json · G마켓 gmarket_deals.json · 토스 toss_deals.json · 텔레그램/뮤즈 링크)은 항상 최신 우선, 실패 시 캐시로 대체 */
+  if (url.pathname.indexOf('/data/deals.json') !== -1 || url.pathname.indexOf('/data/gmarket_deals.json') !== -1 || url.pathname.indexOf('/data/toss_deals.json') !== -1 || url.pathname.indexOf('/data/config.json') !== -1) {
     event.respondWith(
       fetch(request, { cache: 'no-store' })
         .then(function (response) {

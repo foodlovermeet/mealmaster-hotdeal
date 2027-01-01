@@ -1437,3 +1437,41 @@ a.modal-btn { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* ---------- v36: 토스쇼핑 쉐어링크 ---------- */
+/* 파란 토스 배지 · 선착순특가 · 내일도착 · 히어로/칩 파랑 */
+.badge-mall.is-toss { background: #2b6bff; color: #fff; }
+.badge-toss-flash { background: #1d4ed8; }
+.badge-nextday { background: #0e9f5a; }
+.hero-tag.is-toss { background: #2b6bff; color: #fff; box-shadow: 0 1px 3px rgba(20, 50, 140, .28); }
+.chip.is-toss { color: #1d4ed8; border-color: #bfd2ff; background: #f2f6ff; }
+.chip.is-toss .chip-count { color: #6d8bd6; }
+.chip.is-toss:hover { border-color: #8fb0ff; color: #1746c4; }
+.chip.is-toss.is-active { background: #2b6bff; border-color: #2b6bff; color: #fff; box-shadow: 0 3px 10px rgba(43, 107, 255, .30); }
+.chip.is-toss.is-active .chip-count { color: rgba(255, 255, 255, .88); }
+
+/* 카드: 평점·상품평 수 + '앱에서 특가 확인 →' 버튼 (가격을 지어내지 않음) */
+.deal-rating { margin: -2px 0 6px; font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deal-price-toss { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 5px; border-radius: 999px; background: #eef4ff; color: #1d4ed8; font-size: 12px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; white-space: nowrap; box-shadow: inset 0 0 0 1px #bfd2ff; }
+.deal-card.is-toss .deal-cta { color: #1d4ed8; }
+
+/* 홈 상단: 토스쇼핑 특가지면 바로가기 (컴팩트 가로 스크롤 버튼 바) */
+.toss-landing { margin: 0 0 13px; }
+.toss-landing[hidden] { display: none; }
+.toss-land-head { display: flex; align-items: center; margin: 0 1px 6px; }
+.toss-land-title { font-size: 12px; font-weight: 800; letter-spacing: -0.02em; color: #1d4ed8; }
+.toss-land-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; -ms-overflow-style: none; scrollbar-width: none; }
+.toss-land-row::-webkit-scrollbar { display: none; }
+.toss-land-chip { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 10px 8px; border-radius: 12px; background: #fff; border: 1px solid #cfe0ff; box-shadow: 0 1px 4px rgba(30, 64, 175, .07); text-decoration: none; color: var(--ink); -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+.toss-land-chip:hover { border-color: #9db9ff; }
+.toss-land-chip:active { transform: scale(.97); }
+.toss-land-chip:focus-visible { outline: 2px solid #2b6bff; outline-offset: 2px; }
+.toss-land-badge { align-self: flex-start; padding: 1px 5px 2px; border-radius: 5px; background: #2b6bff; color: #fff; font-size: 9.5px; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+.toss-land-name { font-size: 12px; font-weight: 800; letter-spacing: -0.02em; color: #1b3a8f; white-space: nowrap; }
+.toss-land-sub { font-size: 10px; font-weight: 500; color: var(--sub); white-space: nowrap; }
+
+@media (max-width: 360px) {
+  .toss-land-chip { padding: 6px 8px 7px; }
+  .toss-land-name { font-size: 11.5px; }
+  .deal-price-toss { font-size: 11px; padding: 3px 8px 4px; }
+}

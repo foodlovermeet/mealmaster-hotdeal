@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""토스쇼핑 쉐어링크 연동(v36) 테스트.
+
+실행:  python3 -m unittest discover -s tests -v
+확인 항목:
+  · data/toss_deals.json 스키마({updatedAt, landingLinks, deals}) · 지면 링크 5개 · 상품 10개
+  · 토스 정식 단축 링크(https://toss.shopping/_m/...) · 원본 이미지 URL 그대로(가공 금지)
+  · 가격이 웹에 없으면 price: null (지어낸 가격 0건)
+  · 쿠팡 자동 갱신 스크립트/워크플로가 toss_deals.json 을 쓰거나 커밋하지 않음(분리)
+  · sw.js v36 캐시 · toss_deals.json 네트워크 우선 라우팅
+  · app.js 문법(esprima) · 토스 로딩/배지/'앱에서 특가 확인 →'/지면 바로가기/칩/모달/섹션/만료 숨김
+  · index.html 상단·하단 3사 대가성 문구 + 토스쇼핑 특가지면 바로가기 컨테이너
+  · style.css 파란 토스 배지·선착순특가·내일도착·앱에서 특가 확인 버튼·지면 바 스타일
+"""
+
+import json
+import os
+import re
+import unittest
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT_PATH = os.path.join(REPO_ROOT, "scripts", "fetch_coupang_deals.py")
+TOSS_PATH = os.path.join(REPO_ROOT, "data", "toss_deals.json")
+WORKFLOW_PATH = os.path.join(REPO_ROOT, ".github", "workflows", "update-deals.yml")
+APP_JS_PATH = os.path.join(REPO_ROOT, "app.js")
+SW_JS_PATH = os.path.join(REPO_ROOT, "sw.js")
+INDEX_PATH = os.path.join(REPO_ROOT, "index.html")
+STYLE_PATH = os.path.join(REPO_ROOT, "style.css")
+README_PATH = os.path.join(REPO_ROOT, "README.md")
+
+ITEM_CATEGORIES = {
+    "육류·닭", "수산물", "밀키트·간편식", "라면·간식", "생수·음료",
+    "주방가전", "생활가전", "생활잡화",
+}
+TOSS_LINK_RE = r"^https://toss\.shopping/_m/[A-Za-z0-9]+$"
+DISCLOSURE_3 = (
+    "이 페이지는 쿠팡 파트너스 · G마켓 큐레이터 · 토스쇼핑 쉐어링크 활동의 일환으로, "
+    "이에 따른 일정액의 수수료를 제공받습니다."
+)
+
+
+def read(path):
+    with open(path, "r", encoding="utf-8") as handle:
+        return handle.read()
+
+
+class TossDataFileTest(unittest.TestCase):
+    def test_toss_deals_file_exists_and_is_valid_json(self):
+        self.assertTrue(os.path.exists(TOSS_PATH), "data/toss_deals.json 이 없습니다")
+        data = json.loads(read(TOSS_PATH))
+        self.assertIsInstance(data, dict)
+        self.assertIn("updatedAt", data)
+        self.assertRegex(data["updatedAt"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+        self.assertIsInstance(data.get("landingLinks"), list)
+        self.assertIsInstance(data.get("deals"), list)
+
+    def test_landing_links_follow_schema(self):
+        data = json.loads(read(TOSS_PATH))
+        links = data["landingLinks"]
+        self.assertEqual(len(links), 5, "지면 링크는 5개(선착순특가·최저가보상·오아시스 새벽배송·뷰티·쇼핑홈)")
+        seen_ids = set()
+        titles = []
+        for link in links:
+            self.assertIsInstance(link, dict)
+            for key in ("id", "title", "subtitle", "url", "badge"):
+                self.assertIn(key, link, "지면 링크에 %s 필드가 없습니다: %r" % (key, link))
+                self.assertTrue(str(link[key]).strip(), key)
+            self.assertNotIn(link["id"], seen_ids)
+            seen_ids.add(link["id"])
+            self.assertRegex(link["url"], TOSS_LINK_RE)
+            titles.append(link["title"])
+        for must in ("선착순특가", "최저가보상", "뷰티", "쇼핑홈"):
+            self.assertTrue(any(must in t for t in titles), must)
+        self.assertTrue(any("새벽배송" in t or "오아시스" in t for t in titles))
+
+    def test_deal_entries_follow_schema(self):
+        data = json.loads(read(TOSS_PATH))
+        deals = data["deals"]
+        self.assertEqual(len(deals), 10, "토스 상품은 알짜 10개")
+        seen_ids = set()
+        for deal in deals:
+            self.assertIsInstance(deal, dict)
+            for key in ("id", "mall", "title", "price", "imageUrl", "affiliateUrl",
+                        "category", "rating", "reviewCount", "flashSale", "lowest30d", "expiresAt"):
+                self.assertIn(key, deal, "딜에 %s 필드가 없습니다: %r" % (key, deal))
+            self.assertTrue(str(deal["id"]).strip())
+            self.assertNotIn(deal["id"], seen_ids, "중복 id: %s" % deal["id"])
+            seen_ids.add(deal["id"])
+            self.assertEqual(deal["mall"], "toss")
+            self.assertTrue(str(deal["title"]).strip())
+            # 가격은 웹에 없으면 null — 지어낸 숫자를 넣지 않는다
+            self.assertTrue(deal["price"] is None or (isinstance(deal["price"], int) and deal["price"] > 0))
+            self.assertIn(deal["category"], ITEM_CATEGORIES)
+            self.assertRegex(deal["affiliateUrl"], TOSS_LINK_RE)
+            self.assertRegex(deal["imageUrl"], r"^https://")
+            # 토스 이미지 프록시 원본 URL 그대로(리사이즈 파라미터 외 가공 없음)
+            self.assertIn("resources-fe.toss.im/image-optimize/", deal["imageUrl"])
+            self.assertIsInstance(deal["rating"], (int, float))
+            self.assertGreater(deal["rating"], 0)
+            self.assertIsInstance(deal["reviewCount"], int)
+            self.assertGreaterEqual(deal["reviewCount"], 0)
+            self.assertIsInstance(deal["flashSale"], bool)
+            self.assertIsInstance(deal["lowest30d"], bool)
+            self.assertIsInstance(deal["isNextDay"], bool)
+            if deal["expiresAt"] is not None:
+                self.assertRegex(deal["expiresAt"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+                self.assertIn("+09:00", deal["expiresAt"])
+
+    def test_known_candidates_are_included(self):
+        data = json.loads(read(TOSS_PATH))
+        titles = " ".join(d["title"] for d in data["deals"])
+        for name in ("신라면", "나물세트", "핫팩", "당면만두", "생막창", "구운란",
+                     "등심불고기", "소곱창", "낙지", "스파클"):
+            self.assertIn(name, titles, name)
+
+    def test_landing_and_deal_urls_are_all_unique(self):
+        data = json.loads(read(TOSS_PATH))
+        urls = [l["url"] for l in data["landingLinks"]] + [d["affiliateUrl"] for d in data["deals"]]
+        self.assertEqual(len(urls), len(set(urls)), "토스 발급 링크가 중복되었습니다")
+
+    def test_readme_documents_toss_schema(self):
+        text = read(README_PATH)
+        self.assertIn("data/toss_deals.json", text)
+        for key in ("landingLinks", "affiliateUrl", "lowest30d", "flashSale", "isNextDay",
+                    "expiresAt", "reviewCount", "앱에서 특가 확인"):
+            self.assertIn(key, text)
+
+
+class TossIsolationTest(unittest.TestCase):
+    def test_coupang_script_reads_toss_file_but_never_writes(self):
+        script = read(SCRIPT_PATH)
+        # v36: 쿠팡 수집 스크립트가 토스 딜 텔레그램 발송을 위해 toss_deals.json 을 '읽기만' 한다
+        self.assertIn("toss_deals", script.lower())
+        self.assertIn('os.path.join(REPO_ROOT, "data", "toss_deals.json")', script)
+        for line in script.splitlines():
+            if "toss_deals" in line.lower():
+                for bad in ("write_json_atomic", "save_", "os.replace", ".tmp", '"w"', "'w'", "write("):
+                    self.assertNotIn(bad, line.lower(), "%s: %r" % (bad, line))
+        self.assertNotIn("open(TOSS_DEALS_PATH, \"w\"", script)
+        self.assertNotIn("open(TOSS_DEALS_PATH, 'w'", script)
+
+    def test_workflow_commits_only_coupang_files(self):
+        workflow = read(WORKFLOW_PATH)
+        self.assertNotIn("toss", workflow.lower())
+        add_lines = [line for line in workflow.splitlines() if "git add" in line]
+        self.assertTrue(add_lines)
+        for line in add_lines:
+            self.assertIn("data/deals.json", line)
+            self.assertIn("data/price_history.json", line)
+
+
+class TossServiceWorkerTest(unittest.TestCase):
+    def test_cache_version_is_v36(self):
+        sw = read(SW_JS_PATH)
+        self.assertIn("mealmaster-hotdeal-v36", sw)
+        self.assertNotIn("mealmaster-hotdeal-v35", sw)
+        self.assertIn("v36", sw)
+
+    def test_toss_feed_is_network_first(self):
+        sw = read(SW_JS_PATH)
+        self.assertIn("url.pathname.indexOf('/data/toss_deals.json') !== -1", sw)
+        branch = sw.split("if (url.pathname.indexOf('/data/deals.json') !== -1", 1)[1].split("return;", 1)[0]
+        self.assertIn("/data/toss_deals.json", branch)
+        self.assertIn("cache: 'no-store'", branch)
+        self.assertIn("caches.match(request)", branch)
+
+    def test_sw_parses_with_esprima(self):
+        try:
+            import esprima
+        except ImportError:
+            self.skipTest("esprima not installed")
+        esprima.parseScript(read(SW_JS_PATH))
+
+
+class TossAppJsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = read(APP_JS_PATH)
+
+    def test_app_js_parses_with_esprima(self):
+        try:
+            import esprima
+        except ImportError:
+            self.skipTest("esprima not installed")
+        esprima.parseScript(self.src)
+
+    def test_loads_separate_toss_feed(self):
+        self.assertIn("var TOSS_DEALS_URL = 'data/toss_deals.json';", self.src)
+        self.assertIn("fetchTossDeals", self.src)
+        self.assertIn("extractRawDeals", self.src)
+        self.assertIn("fetchTossDeals()", self.src)
+        # toss 파일 로딩 실패는 다른 딜을 막지 않는다
+        self.assertIn(".catch(function () { return { landingLinks: [], deals: [] }; });", self.src)
+
+    def test_toss_fields_are_normalized(self):
+        for token in ("raw.mall", "raw.isNextDay", "raw.flashSale", "raw.expiresAt",
+                      "raw.affiliateUrl", "raw.imageUrl", "raw.rating", "raw.reviewCount",
+                      "raw.lowest30d"):
+            self.assertIn(token, self.src, token)
+        self.assertIn("rawMall === 'toss'", self.src)
+        self.assertIn("var isToss = mall === 'toss';", self.src)
+        self.assertIn("isNextDay: isToss && Boolean(raw.isNextDay)", self.src)
+
+    def test_price_null_never_fabricated(self):
+        # 토스는 price null 허용, 가격이 없으면 '앱에서 특가 확인 →' 로 노출
+        self.assertIn("function isPriceHidden(deal)", self.src)
+        self.assertIn("if (!isToss && price <= 0) return null;", self.src)
+        self.assertIn("앱에서 특가 확인", self.src)
+        self.assertIn('deal-price-toss', self.src)
+
+    def test_toss_badges(self):
+        self.assertIn('badge-mall is-toss">토스', self.src)
+        self.assertIn('badge badge-toss-flash">선착순특가', self.src)
+        self.assertIn('badge badge-time">⏰ ', self.src)
+        self.assertIn('badge badge-nextday">내일도착', self.src)
+        self.assertIn('hero-tag is-toss">토스', self.src)
+        self.assertIn("isPriceHidden(deal)) return '앱에서 특가 확인'", self.src)
+        # 가격 없는 토스 딜은 히어로 가격대 줄에서 제외
+        self.assertIn("return d.price > 0 && !pickedIds[d.id]", self.src)
+
+    def test_toss_chip_in_filter_row_and_category_modal(self):
+        self.assertRegex(self.src,
+                         r"\{\s*id:\s*'toss',\s*row:\s*'filter',\s*label:\s*'토스',\s*match:\s*function \(d\) \{ return d\.mall === 'toss'; \}")
+        self.assertIn("if (cat.id === 'toss' && count < 1) return;", self.src)
+        self.assertIn("toss: '🔵'", self.src)
+        self.assertIn("(cat.id === 'toss' ? ' is-toss' : '')", self.src)
+
+    def test_toss_section_and_landing_bar(self):
+        self.assertIn("title: '토스 선착순특가'", self.src)
+        self.assertIn("function renderTossLanding()", self.src)
+        self.assertIn("토스쇼핑 특가지면 바로가기", self.src)
+        self.assertIn("toss-land-chip", self.src)
+        self.assertIn("state.tossLandingLinks = rawToss.landingLinks || [];", self.src)
+        self.assertIn("renderTossLanding();", self.src)
+
+    def test_toss_expired_deals_auto_hidden(self):
+        self.assertIn("var hasTimedSale = mall === 'gmarket' || mall === 'toss';", self.src)
+        self.assertIn("expiresAt: hasTimedSale ? expiresAt : '',", self.src)
+        self.assertIn("deal.mall !== 'gmarket' && deal.mall !== 'toss'", self.src)
+        self.assertIn("function pruneExpiredDeals()", self.src)
+
+    def test_existing_features_kept(self):
+        self.assertIn("와우가?", self.src)
+        self.assertIn("쿠폰가?", self.src)
+        self.assertIn("G마켓 초특가", self.src)
+        self.assertIn("30일 최저가", self.src)
+        self.assertIn("HERO_TIERS", self.src)
+        self.assertIn("mealmaster_hotdeal_likes", self.src)
+        self.assertIn("version: 'v36'", self.src)
+
+    def test_sort_handles_null_price(self):
+        self.assertIn("return ((a.price || Infinity) - (b.price || Infinity)) || (a.order - b.order);", self.src)
+
+
+class TossHtmlCssTest(unittest.TestCase):
+    def test_three_company_disclosure_top_and_footer(self):
+        html = read(INDEX_PATH)
+        self.assertEqual(html.count(DISCLOSURE_3), 2, "상단·하단 3사 대가성 문구")
+        self.assertIn("토스쇼핑 특가", html)
+        self.assertIn("토스쇼핑 쉐어링크 페이지에서 제공하는 정보", html)
+        # 기존 요청 사항 유지
+        self.assertIn("인플루언서 초특가딜", html)
+        self.assertIn("와우할인과 쿠폰은 별도로 적용되어", html)
+
+    def test_toss_landing_container_exists(self):
+        html = read(INDEX_PATH)
+        self.assertIn('id="tossLanding"', html)
+        self.assertIn('aria-label="토스쇼핑 특가지면 바로가기"', html)
+
+    def test_css_defines_toss_styles(self):
+        css = read(STYLE_PATH)
+        for token in (".badge-mall.is-toss", ".badge-toss-flash", ".badge-nextday",
+                      ".hero-tag.is-toss", ".chip.is-toss", ".chip.is-toss.is-active",
+                      ".deal-price-toss", ".deal-rating", ".toss-landing", ".toss-land-chip",
+                      ".toss-land-badge", ".toss-land-name"):
+            self.assertIn(token, css, token)
+        self.assertIn("#2b6bff", css)
+        # 기존 배지 스타일 유지
+        for token in (".badge-rocket", ".badge-fresh", ".badge-lowest", ".badge-mall.is-gmarket"):
+            self.assertIn(token, css)
+
+
+if __name__ == "__main__":
+    unittest.main()
