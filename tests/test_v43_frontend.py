@@ -155,8 +155,8 @@ class V43StaticContractTest(unittest.TestCase):
     def test_three_mall_wording_in_banner_footer_manifest_readme(self):
         html = self.html
         # 상단 안내 배너: 3사 통합 문구
-        self.assertIn("쿠폰·멤버십 할인은 각 쇼핑몰 결제 시", html)
-        self.assertIn("최종가를 꼭 확인해 보세요!", html)
+        self.assertIn("쿠폰·멤버십 할인은 별도로 적용되어", html)
+        self.assertIn("파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!", html)
         self.assertNotIn("와우할인과 쿠폰은 별도로 적용되어", html)
         # 하단 푸터: 3사 통합 + 공식 대가성 문구 2곳 유지
         self.assertIn("실제 가격은 쿠팡·G마켓·토스 앱에서 쿠폰·멤버십 추가 할인이 적용될 수 있어요.", html)

@@ -331,7 +331,7 @@ class GmarketHtmlCssTest(unittest.TestCase):
         self.assertEqual(html.count(disclosure), 2)
         # 기존 요청 사항 유지
         self.assertIn("인플루언서 초특가딜", html)
-        self.assertIn("쿠폰·멤버십 할인은 각 쇼핑몰 결제 시", html)
+        self.assertIn("쿠폰·멤버십 할인은 별도로 적용되어", html)
         self.assertNotIn("와우할인과 쿠폰은 별도로 적용되어", html)
 
     def test_css_defines_gmarket_badges(self):
