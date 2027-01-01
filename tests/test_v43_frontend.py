@@ -139,11 +139,11 @@ class V43StaticContractTest(unittest.TestCase):
         self.assertIn('<meta name="description" content="쿠팡 골드박스 핫딜', html)
         self.assertIn('<meta property="og:title" content="%s">' % title, html)
         self.assertIn('<meta property="og:description" content="', html)
-        og_image = "https://foodlovermeet.github.io/mealmaster-hotdeal/assets/og-image.png"
+        og_image = "https://mealmaster-hotdeal.allmasterkor.workers.dev/assets/og-image.png"
         self.assertIn('<meta property="og:image" content="%s">' % og_image, html)
         self.assertIn('<meta property="og:image:width" content="1200">', html)
         self.assertIn('<meta property="og:image:height" content="630">', html)
-        self.assertIn('<meta property="og:url" content="https://foodlovermeet.github.io/mealmaster-hotdeal/">', html)
+        self.assertIn('<meta property="og:url" content="https://mealmaster-hotdeal.allmasterkor.workers.dev/">', html)
         self.assertIn('<meta name="twitter:card" content="summary_large_image">', html)
         self.assertIn('<meta name="twitter:image" content="%s">' % og_image, html)
         self.assertIn('<meta name="twitter:title" content="%s">' % title, html)

@@ -2,7 +2,7 @@
 
 쿠팡·G마켓·토스 **3사 실시간 특가**를 한곳에서 보여 주는 정적 핫딜 페이지입니다. 쿠팡파트너스 **골드박스 + 키워드 검색** 핫딜은 GitHub Actions로 30분마다 자동 수집·갱신하고, 식단선생이 직접 고른 G마켓 엄선 특가와 토스쇼핑 쉐어링크 특가를 함께 모아 GitHub Pages로 제공합니다.
 
-- 라이브 페이지: https://foodlovermeet.github.io/mealmaster-hotdeal/
+- 라이브 페이지: https://mealmaster-hotdeal.allmasterkor.workers.dev/
 - 저장소: https://github.com/foodlovermeet/mealmaster-hotdeal
 
 > 이 페이지는 쿠팡 파트너스 · G마켓 큐레이터 · 토스쇼핑 쉐어링크 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
@@ -273,7 +273,7 @@
 ## GitHub Pages
 
 - 설정: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `/ (root)` → Save**
-- 몇 분 뒤 https://foodlovermeet.github.io/mealmaster-hotdeal/ 에서 확인할 수 있습니다.
+- 몇 분 뒤 https://mealmaster-hotdeal.allmasterkor.workers.dev/ 에서 확인할 수 있습니다.
 - 페이지를 열면 `data/deals.json` 을 읽어 최신 핫딜을 그립니다. 상단 **알림받기** 버튼은 **텔레그램 채널** 버튼을 띄우고, 제목 옆 빨간 버튼은 유튜브 채널로 연결됩니다.
 - 히어로(**오늘의 초특가**)는 **💎 10만원+ · 🔥 5만원+ · ⭐ 1만원+** 가격대별 3줄로, 줄마다 중복 없는 상품 1개(① 할인율 높은 순 → ② 골드박스 우선 → ③ 먼저 들어온 순)를 보여 줍니다. 해당 가격대 딜이 없으면 그 줄은 건너뛰고, 고른 구간이 2개가 안 되면 전체 남은 딜에서 1개를 보충합니다.
 - 각 줄은 초슬림 컴팩트 행(모바일 390px 기준 줄 높이 52px·간격 6px, 3줄 전체 약 168px)으로, 왼쪽에 가격대 **아이콘 배지(💎/🔥/⭐, 글자 없음)** · 가운데 **상품명 1줄 말줄임 + 흰 알약 빨간 가격(할인 시 N% 칩·취소선 원가)** · 오른쪽 **42px 정사각 썸네일(모서리 8px)** 만 둡니다. 줄별 그라데이션(딥 오렌지-레드 / 코랄-오렌지 / 앰버-오렌지)은 그대로 유지합니다.
