@@ -10,12 +10,13 @@
 /* v47: 카운트다운 초압축(펼쳐보기 잘림 방지) · 공유/하트 미니화 · 카드 하단 빈 여백 제거 */
 /* v48: 카드 높이 통일(stretch) 원복 · 섹션 위아래 여백 축소(24→12px / 10→6px) */
 /* v49: 카드 추가 슬림화(썸네일 70/60px · 제목 1줄) · beforeinstallprompt 즉시 버튼 노출 */
-var CACHE_NAME = 'mealmaster-hotdeal-v49';
+/* v50: .pop-price-toss 하단 중복 규칙 display: none 수정 */
+var CACHE_NAME = 'mealmaster-hotdeal-v50';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=49',
-  './app.js?v=49',
+  './style.css?v=50',
+  './app.js?v=50',
   './manifest.json',
   './assets/mealmaster-avatar.jpg',
   './icons/icon-192.png',
