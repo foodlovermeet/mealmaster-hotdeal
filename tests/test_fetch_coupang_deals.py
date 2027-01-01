@@ -63,6 +63,9 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.mod.SENT_TELEGRAM_PATH = os.path.join(self.tmpdir, "sent_telegram.json")
         self.history_path = os.path.join(self.tmpdir, "price_history.json")
         self.mod.PRICE_HISTORY_PATH = self.mod.Path(self.history_path) if hasattr(self.mod, "Path") else self.history_path
+        # 실제 data/gmarket_deals.json(다른 작업이 동시에 수정)과 격리: 테스트에서는 없는 임시 경로
+        self.gmarket_path = os.path.join(self.tmpdir, "gmarket_deals.json")
+        self.mod.GMARKET_DEALS_PATH = self.gmarket_path
         self.telegram_calls = []
         self.telegram_handler = lambda token, method, payload: {"ok": True}
         self.sleeps = []

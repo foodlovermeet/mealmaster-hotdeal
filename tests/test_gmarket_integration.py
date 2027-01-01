@@ -96,17 +96,20 @@ class GmarketDataFileTest(unittest.TestCase):
 
 
 class GmarketIsolationTest(unittest.TestCase):
-    def test_coupang_script_never_targets_gmarket_file(self):
+    def test_coupang_script_reads_gmarket_file_but_never_writes(self):
         script = read(SCRIPT_PATH)
-        # 쿠팡 수집 스크립트는 gmarket_deals.json 파일을 읽거나 쓰지 않는다
-        # (G마켓 관련 코드는 텔레그램 대가성 문구 상수뿐)
-        self.assertNotIn("gmarket_deals", script.lower())
+        # v35: 쿠팡 수집 스크립트가 G마켓 딜 텔레그램 발송을 위해 gmarket_deals.json 을 '읽기만' 한다
+        self.assertIn("gmarket_deals", script.lower())
+        self.assertIn('os.path.join(REPO_ROOT, "data", "gmarket_deals.json")', script)
         self.assertIn('os.path.join(REPO_ROOT, "data", "deals.json")', script)
+        # gmarket_deals 경로를 쓰기/저장/교체하는 코드가 한 줄도 없어야 한다
         for line in script.splitlines():
-            if "gmarket" in line.lower():
-                self.assertNotIn("json", line.lower())
-                self.assertNotIn("path", line.lower())
-                self.assertNotIn("open(", line.lower())
+            if "gmarket_deals" in line.lower():
+                for bad in ("write_json_atomic", "save_", "os.replace", ".tmp", '"w"', "'w'", "write("):
+                    self.assertNotIn(bad, line.lower(), "%s: %r" % (bad, line))
+        # 쓰기 헬퍼들은 G마켓 경로를 받지 않는다
+        self.assertNotIn("open(GMARKET_DEALS_PATH, \"w\"", script)
+        self.assertNotIn("open(GMARKET_DEALS_PATH, 'w'", script)
 
     def test_workflow_commits_only_coupang_files(self):
         workflow = read(WORKFLOW_PATH)
@@ -118,13 +121,18 @@ class GmarketIsolationTest(unittest.TestCase):
             self.assertIn("data/price_history.json", line)
 
     def test_coupang_main_run_keeps_gmarket_file_untouched(self):
-        before = read(GMARKET_PATH)
         mod = load_module()
         import tempfile
         tmpdir = tempfile.mkdtemp(prefix="hotdeal-gm-test-")
         mod.DEALS_PATH = os.path.join(tmpdir, "deals.json")
         mod.SENT_TELEGRAM_PATH = os.path.join(tmpdir, "sent_telegram.json")
         mod.PRICE_HISTORY_PATH = mod.Path(os.path.join(tmpdir, "price_history.json"))
+        # 실제 레포 파일 동시 수정과 무관하게 검증: 임시 복사본으로 경로를 고정한다
+        temp_gmarket = os.path.join(tmpdir, "gmarket_deals.json")
+        with open(temp_gmarket, "w", encoding="utf-8") as handle:
+            handle.write(read(GMARKET_PATH))
+        mod.GMARKET_DEALS_PATH = temp_gmarket
+        before = read(temp_gmarket)
         mod.time.sleep = lambda seconds: None
 
         fixed = datetime(2026, 12, 31, 14, 0, 0, tzinfo=mod.KST)
@@ -163,7 +171,7 @@ class GmarketIsolationTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertTrue(os.path.exists(mod.DEALS_PATH))
-        self.assertEqual(read(GMARKET_PATH), before, "쿠팡 갱신이 gmarket_deals.json 을 건드렸습니다")
+        self.assertEqual(read(temp_gmarket), before, "쿠팡 갱신이 gmarket_deals.json 을 건드렸습니다")
 
 
 class GmarketServiceWorkerTest(unittest.TestCase):
