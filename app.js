@@ -8,6 +8,8 @@
         앱에서 특가 확인 → · 토스쇼핑 특가지면 바로가기 · 가격 null 은 지어내지 않음)
    v37: 토스쇼핑 특가지면 바로가기를 검색창 바로 위로 이동 · 히어로 행과 같은 높이의 슬림 1줄 바
         (항목별 포인트 컬러 · 짧은 라벨 + 초소형 서브 텍스트 · 오른쪽 스크롤 힌트)
+   v40: 상품 카드 공유(링크 복사) 버튼 · ♡ 찜(mealmaster_hotdeal_favs_v1 병행 저장) · ❤️ 찜 (N)
+        · 빠른 필터 칩(📉 30일 최저가 · 🚚 무료배송 · 🔥 온라인 최저가 · ❤️ 찜) AND 조합 · 한 번에 해제
    ========================================================================== */
 (function () {
   'use strict';
@@ -39,7 +41,16 @@
   var NON_FOOD_TITLE_RE = /에어프라이어|가습기|제습기|공기청정기|청소기|밥솥|쿠커|전자레인지|전기포트|커피머신|블렌더|믹서기|토스터|프라이팬|냄비|텀블러|수세미|스펀지|와이파이|이어폰|헤드폰|스피커|모니터|노트북|태블릿|충전기|케이블|캐리어|의자|서랍장|매트리스|이불|베개|섬유유연제|세제|앰플|크림|로션|토너|세럼|염모제|샴푸|치약|칫솔|화장지|물티슈|기저귀|마스크|입장권|이용권|종일권|시간권|콘도/;
 
   var LIKES_STORAGE_KEY = 'mealmaster_hotdeal_likes';
+  /* v40: 찜 저장 키 — 기존 키와 함께 병행 저장·병합 로드해 기존 찜이 그대로 유지된다 */
+  var FAVS_STORAGE_KEY = 'mealmaster_hotdeal_favs_v1';
   var LIKED_LABEL = '❤️ 찜함';
+  /* v40: 상단 빠른 필터 토글 칩 — 여러 개 동시 선택 시 AND 조합 */
+  var QUICK_FILTERS = [
+    { id: 'lowest', label: '📉 30일 최저가', match: function (d) { return Boolean(d.isLowest30d); } },
+    { id: 'free', label: '🚚 무료배송', match: function (d) { return Boolean(d.isFreeShipping); } },
+    { id: 'online', label: '🔥 온라인 최저가', match: function (d) { return Boolean(d.onlineLowest); } },
+    { id: 'fav', label: '❤️ 찜', match: function (d) { return Boolean(state.likes[d.id]); } }
+  ];
   var SORT_OPTIONS = [
     { id: 'latest', label: '최신순' },
     { id: 'price', label: '낮은가격순' },
@@ -164,8 +175,6 @@
     { id: 'gmarket', row: 'filter', label: 'G마켓', match: function (d) { return d.mall === 'gmarket'; } },
     /* v36: 토스쇼핑 쉐어링크 특가 — 만료 전 딜이 0개면 renderChipRow 에서 자동 숨김 (G마켓 바로 뒤) */
     { id: 'toss', row: 'filter', label: '토스', match: function (d) { return d.mall === 'toss'; } },
-    /* v26: 찜한 딜만 모아 보기 — 0개면 renderChips 에서 자동 숨김 */
-    { id: 'liked', row: 'filter', label: LIKED_LABEL, match: function (d) { return Boolean(state.likes[d.id]); } },
     { id: 'goldbox', row: 'filter', label: '오늘의 특가', match: function (d) { return isGoldbox(d); } },
     { id: 'rocket', row: 'filter', label: '로켓배송', match: function (d) { return d.rocket === true; } },
     { id: 'search', row: 'filter', label: '인기 핫딜', match: function (d) { return d.source === 'search'; } },
@@ -292,6 +301,9 @@
     searchClear: document.getElementById('searchClear'),
     tossLanding: document.getElementById('tossLanding'),
     categoryChips: document.getElementById('categoryChips'),
+    quickFilters: document.getElementById('quickFilters'),
+    quickClear: document.getElementById('quickClear'),
+    toast: document.getElementById('toast'),
     filterChips: document.getElementById('filterChips'),
     categoryRow: document.getElementById('categoryRow'),
     listToolbar: document.getElementById('listToolbar'),
@@ -330,6 +342,7 @@
     query: '',
     sort: 'latest',
     likes: {},
+    quick: { lowest: false, free: false, online: false, fav: false },
     expanded: {},
     tossLandingLinks: [],
     loaded: false,
@@ -507,7 +520,7 @@
       influencer: Boolean(raw.is_influencer != null ? raw.is_influencer : raw.isInfluencer) || raw.source === 'influencer',
       /* v34: G마켓 전용 필드 */
       isStarDelivery: mall === 'gmarket' && Boolean(raw.isStarDelivery),
-      isFreeShipping: mall === 'gmarket' && Boolean(raw.isFreeShipping),
+      isFreeShipping: Boolean(raw.isFreeShipping != null ? raw.isFreeShipping : (raw.free_shipping != null ? raw.free_shipping : raw.is_free_shipping)),
       onlineLowest: mall === 'gmarket' && Boolean(raw.onlineLowest),
       flashSale: hasTimedSale && Boolean(raw.flashSale),
       expiresAt: hasTimedSale ? expiresAt : '',
@@ -590,8 +603,57 @@
 
   function byOrder(a, b) { return a.order - b.order; }
 
+  /* v40: 빠른 필터(30일 최저가 · 무료배송 · 온라인 최저가 · 찜) — 여러 개면 AND 조합 */
+  function activeQuickFilterIds() {
+    var ids = [];
+    QUICK_FILTERS.forEach(function (f) {
+      if (state.quick[f.id]) ids.push(f.id);
+    });
+    return ids;
+  }
+
+  function hasActiveQuickFilters() {
+    return activeQuickFilterIds().length > 0;
+  }
+
+  function matchesQuickFilters(deal) {
+    for (var i = 0; i < QUICK_FILTERS.length; i++) {
+      var f = QUICK_FILTERS[i];
+      if (state.quick[f.id] && !f.match(deal)) return false;
+    }
+    return true;
+  }
+
+  function activeQuickFilterLabels() {
+    var labels = [];
+    QUICK_FILTERS.forEach(function (f) {
+      if (state.quick[f.id]) labels.push(f.id === 'fav' ? ('❤️ 찜 (' + likeCount() + ')') : f.label);
+    });
+    return labels;
+  }
+
+  function renderQuickFilters() {
+    if (els.quickFilters) {
+      var buttons = els.quickFilters.querySelectorAll('.quick-chip[data-quick]');
+      Array.prototype.forEach.call(buttons, function (btn) {
+        var id = btn.getAttribute('data-quick');
+        var active = Boolean(state.quick[id]);
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (id === 'fav') btn.textContent = '❤️ 찜 (' + likeCount() + ')';
+      });
+    }
+    if (els.quickClear) els.quickClear.hidden = !hasActiveQuickFilters();
+  }
+
+  function clearQuickFilters() {
+    QUICK_FILTERS.forEach(function (f) { state.quick[f.id] = false; });
+    renderQuickFilters();
+    renderView();
+  }
+
   function isFiltering() {
-    return state.query.trim().length > 0 || state.category !== '전체';
+    return state.query.trim().length > 0 || state.category !== '전체' || hasActiveQuickFilters();
   }
 
   /* v26: 정렬 — '전체' 홈에서도 최신순이 아니면 즉시 정렬 그리드로 전환 */
@@ -634,16 +696,18 @@
     return arr.sort(byOrder);
   }
 
-  /* v26: 찜하기(localStorage mealmaster_hotdeal_likes) */
+  /* v26/v40: 찜하기(localStorage mealmaster_hotdeal_likes + mealmaster_hotdeal_favs_v1 병행) */
   function loadLikes() {
     var map = {};
-    try {
-      var raw = window.localStorage.getItem(LIKES_STORAGE_KEY);
-      var list = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(list)) {
-        list.forEach(function (id) { if (id != null) map[String(id)] = true; });
-      }
-    } catch (err) { /* storage unavailable → empty */ }
+    [FAVS_STORAGE_KEY, LIKES_STORAGE_KEY].forEach(function (key) {
+      try {
+        var raw = window.localStorage.getItem(key);
+        var list = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(list)) {
+          list.forEach(function (id) { if (id != null) map[String(id)] = true; });
+        }
+      } catch (err) { /* storage unavailable → empty */ }
+    });
     return map;
   }
 
@@ -653,7 +717,9 @@
       for (var id in state.likes) {
         if (Object.prototype.hasOwnProperty.call(state.likes, id) && state.likes[id]) list.push(id);
       }
-      window.localStorage.setItem(LIKES_STORAGE_KEY, JSON.stringify(list));
+      var serialized = JSON.stringify(list);
+      window.localStorage.setItem(FAVS_STORAGE_KEY, serialized);
+      window.localStorage.setItem(LIKES_STORAGE_KEY, serialized);
     } catch (err) { /* ignore */ }
   }
 
@@ -682,9 +748,93 @@
     else state.likes[id] = true;
     saveLikes();
     syncLikeButtons();
+    renderQuickFilters();
     renderChips();
-    /* '찜함' 필터 중에는 찜을 풀면 목록에서 바로 빠져야 한다 */
-    if (state.category === LIKED_LABEL) renderView();
+    /* '찜' 필터 중에는 찜을 풀면 목록에서 바로 빠져야 한다 */
+    if (state.quick.fav || state.category === LIKED_LABEL) renderView();
+  }
+
+  /* v40: 상품 공유 — Web Share API 우선, 미지원·데스크톱은 제휴 링크 복사 + 토스트 */
+  var toastTimer = null;
+
+  function showToast(message) {
+    if (!els.toast) return;
+    els.toast.textContent = message;
+    els.toast.hidden = false;
+    els.toast.classList.add('is-show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      els.toast.classList.remove('is-show');
+      els.toast.hidden = true;
+    }, 1800);
+  }
+
+  function findDealById(id) {
+    var key = String(id == null ? '' : id);
+    var pools = [state.deals, state.allDeals];
+    for (var p = 0; p < pools.length; p++) {
+      var list = pools[p] || [];
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].id) === key) return list[i];
+      }
+    }
+    return null;
+  }
+
+  function dealShareText(deal) {
+    var priceText = isPriceHidden(deal) ? '앱에서 특가 확인' : formatPrice(deal.price);
+    return '[' + mallName(deal) + '] ' + deal.title + ' · ' + priceText;
+  }
+
+  function fallbackCopyText(text) {
+    try {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '-9999px';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      area.setSelectionRange(0, area.value.length);
+      var ok = document.execCommand('copy');
+      document.body.removeChild(area);
+      return Boolean(ok);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function copyTextToClipboard(text) {
+    var value = String(text == null ? '' : text);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(value).then(function () { return true; },
+        function () { return fallbackCopyText(value); });
+    }
+    return Promise.resolve(fallbackCopyText(value));
+  }
+
+  function shareDeal(id) {
+    var deal = findDealById(id);
+    if (!deal) return;
+    var url = validHttpUrl(deal.url) || window.location.href;
+    var payload = {
+      title: deal.title,
+      text: dealShareText(deal),
+      url: url
+    };
+    if (navigator.share && typeof navigator.share === 'function') {
+      navigator.share(payload).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        copyTextToClipboard(url).then(function (ok) {
+          showToast(ok ? '링크를 복사했어요!' : '링크를 복사하지 못했어요');
+        });
+      });
+      return;
+    }
+    copyTextToClipboard(url).then(function (ok) {
+      showToast(ok ? '링크를 복사했어요!' : '링크를 복사하지 못했어요');
+    });
   }
 
   function renderSortBar() {
@@ -823,6 +973,7 @@
           mallBadgeHtml(deal) +
           (badges.length ? '<div class="badge-stack">' + badges.join('') + '</div>' : '') +
           '<button class="like-btn' + (liked ? ' is-liked' : '') + '" type="button" data-like-id="' + esc(deal.id) + '" aria-pressed="' + (liked ? 'true' : 'false') + '" aria-label="' + (liked ? '찜 해제' : '찜하기') + '">' + (liked ? '❤️' : '♡') + '</button>' +
+          '<button class="share-btn" type="button" data-share-id="' + esc(deal.id) + '" aria-label="' + esc(deal.title) + ' 공유·링크 복사"><span aria-hidden="true">↗</span> 공유</button>' +
         '</div>' +
         '<div class="deal-body">' +
           '<h3 class="deal-title">' + esc(deal.title) + '</h3>' +
@@ -1101,7 +1252,7 @@
 
     var q = state.query.trim();
     var results = sortDeals(state.deals.filter(function (d) {
-      return matchesCategory(d, state.category) && matchesQuery(d, q);
+      return matchesCategory(d, state.category) && matchesQuickFilters(d) && matchesQuery(d, q);
     }));
 
     if (!results.length) {
@@ -1111,9 +1262,12 @@
       if (q) {
         els.emptyTitle.textContent = '‘' + q + '’에 맞는 핫딜이 없어요';
         els.emptyDesc.textContent = '상품명이나 번호를 다시 확인해 보세요.';
-      } else if (state.category === LIKED_LABEL) {
+      } else if (state.quick.fav || state.category === LIKED_LABEL) {
         els.emptyTitle.textContent = '아직 찜한 핫딜이 없어요';
         els.emptyDesc.textContent = '마음에 드는 딜의 ♡ 하트를 눌러 모아 보세요.';
+      } else if (hasActiveQuickFilters()) {
+        els.emptyTitle.textContent = activeQuickFilterLabels().join(' · ') + ' 조건에 맞는 핫딜이 없어요';
+        els.emptyDesc.textContent = '필터를 하나씩 풀거나 ✕ 필터 해제를 눌러 보세요.';
       } else {
         els.emptyTitle.textContent = categoryHeading(state.category) + '이 없어요';
         els.emptyDesc.textContent = '다른 카테고리를 골라 보세요.';
@@ -1124,12 +1278,15 @@
     els.emptyState.hidden = true;
     els.searchResults.hidden = false;
     var title;
+    var quickLabels = activeQuickFilterLabels();
+    var quickSuffix = quickLabels.length ? quickLabels.join(' · ') : '';
     if (q) {
       title = state.category === '전체' ? '‘' + q + '’ 검색 결과' : state.category + ' · ‘' + q + '’ 검색 결과';
+      if (quickSuffix) title += ' · ' + quickSuffix;
     } else if (state.category === '전체') {
-      title = '전체 핫딜';
+      title = quickSuffix ? quickSuffix + ' 핫딜' : '전체 핫딜';
     } else {
-      title = categoryHeading(state.category);
+      title = categoryHeading(state.category) + (quickSuffix ? ' · ' + quickSuffix : '');
     }
     if (isSortedView()) title += ' · ' + sortLabel(state.sort);
     els.resultsTitle.textContent = title;
@@ -1233,6 +1390,7 @@
 
   function renderAll() {
     renderSampleBanner();
+    renderQuickFilters();
     renderChips();
     renderHero();
     renderTossLanding();
@@ -1565,8 +1723,10 @@
     state.category = '전체';
     state.query = '';
     state.sort = 'latest';
+    QUICK_FILTERS.forEach(function (f) { state.quick[f.id] = false; });
     els.searchInput.value = '';
     els.searchClear.hidden = true;
+    renderQuickFilters();
     renderChips();
     renderSortBar();
     renderView();
@@ -1670,6 +1830,24 @@
     });
   }
 
+  /* v40: 상단 빠른 필터 칩(30일 최저가 · 무료배송 · 온라인 최저가 · 찜) 토글 + 한 번에 해제 */
+  if (els.quickFilters) {
+    els.quickFilters.addEventListener('click', function (e) {
+      var clearBtn = e.target.closest('#quickClear');
+      if (clearBtn) {
+        clearQuickFilters();
+        return;
+      }
+      var chip = e.target.closest('.quick-chip[data-quick]');
+      if (!chip) return;
+      var id = chip.getAttribute('data-quick');
+      if (!Object.prototype.hasOwnProperty.call(state.quick, id)) return;
+      state.quick[id] = !state.quick[id];
+      renderQuickFilters();
+      renderView();
+    });
+  }
+
   els.categoryChips.addEventListener('click', function (e) {
     var chip = e.target.closest('.chip');
     if (!chip) return;
@@ -1693,8 +1871,15 @@
     });
   }
 
-  /* v26: 찜하기 하트 버튼 — 링크 이동을 막고 찜 상태만 바꾼다 */
+  /* v26/v40: 찜하기 하트 · 공유 버튼 — 링크 이동을 막고 상태/공유 동작만 수행 */
   document.addEventListener('click', function (e) {
+    var shareBtn = e.target && e.target.closest ? e.target.closest('.share-btn') : null;
+    if (shareBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      shareDeal(shareBtn.getAttribute('data-share-id'));
+      return;
+    }
     var btn = e.target && e.target.closest ? e.target.closest('.like-btn') : null;
     if (!btn) return;
     e.preventDefault();
@@ -1764,7 +1949,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v39',
+      version: 'v40',
       computeUnitPrice: computeUnitPrice,
       formatClockKst: formatClockKst,
       formatRemaining: formatRemaining,
