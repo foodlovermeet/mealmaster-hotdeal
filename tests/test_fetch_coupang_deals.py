@@ -575,10 +575,11 @@ class FetchCoupangDealsTest(unittest.TestCase):
             "👇 쿠팡에서 바로 보기\nhttps://link.coupang.com/re/AFFSDP?pageKey=G2",
             first["payload"]["caption"],
         )
-        # 발송(확인) 기록이 저장되어 다음 실행에서 다시 보내지 않는다
+        # 발송(확인) 기록은 실제로 발송한 신규 딜만 저장된다 (탈락 후보는 기록하지 않음)
         sent = json.load(open(self.mod.SENT_TELEGRAM_PATH, encoding="utf-8"))["sent_ids"]
-        self.assertIn("G2", sent)
-        self.assertIn("OLD1", sent)
+        self.assertEqual(sorted(sent), ["G2", "N1", "N2"])
+        self.assertNotIn("OLD1", sent)
+        self.assertNotIn("G1", sent)
 
     def test_telegram_no_new_deals_sends_nothing(self):
         self.write_previous_deals(["G1"])
@@ -587,7 +588,10 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.telegram_calls, [])
 
-    def test_telegram_max_five_deals_per_run(self):
+    def test_telegram_max_three_deals_per_run(self):
+        # 3사 합산 1회 최대 3건 상한 (몰별 기존 상한 5건은 유지)
+        self.assertEqual(self.mod.TELEGRAM_MAX_PER_RUN, 5)
+        self.assertEqual(self.mod.TELEGRAM_TOTAL_MAX_PER_RUN, 3)
         goldbox = goldbox_payload([
             product("G1", "골드박스 1", 9000),
             product("G2", "골드박스 2", 20000, rocket=True),
@@ -604,12 +608,14 @@ class FetchCoupangDealsTest(unittest.TestCase):
             self.telegram_env(), DEAL_KEYWORDS="k1"))
         self.assertEqual(code, 0)
         self.assertEqual(data["count"], 8)
-        self.assertEqual(len(self.telegram_calls), 5)
+        self.assertEqual(len(self.telegram_calls), 3)
         titles = [c["payload"]["caption"] for c in self.telegram_calls]
-        # 골드박스 → 로켓 → 고가 순 상위 5개
-        for expected in ("골드박스 2", "골드박스 1", "검색 2", "검색 3", "검색 6"):
+        # 골드박스 → 로켓 → 고가 순 상위 3개만
+        for expected in ("골드박스 2", "골드박스 1", "검색 2"):
             self.assertTrue(any(expected in t for t in titles), expected)
-        self.assertFalse(any("검색 1" in t for t in titles))
+        self.assertFalse(any("검색 3" in t for t in titles))
+        sent = json.load(open(self.mod.SENT_TELEGRAM_PATH, encoding="utf-8"))["sent_ids"]
+        self.assertEqual(sorted(sent), ["G1", "G2", "X2"])
 
     def test_telegram_send_failure_does_not_break_deals_json(self):
         def boom(token, method, payload):

@@ -253,27 +253,35 @@ class GmarketTelegramTest(unittest.TestCase):
         self.assertTrue(caption.endswith(self.mod.GMARKET_CURATOR_DISCLOSURE))
         self.assertIn("https://link.gmarket.co.kr/gm-long", caption)
 
-    # ---- 1회 최대 5건 상한 ----
-    def test_max_five_per_run_and_priority(self):
+    # ---- 3사 합산 1회 최대 3건 상한 ----
+    def test_max_three_per_run_and_priority(self):
         self.assertEqual(self.mod.GMARKET_TELEGRAM_MAX_PER_RUN, 5)
+        self.assertEqual(self.mod.TELEGRAM_TOTAL_MAX_PER_RUN, 3)
         deals = [gmarket_deal("gm-%d" % i, onlineLowest=False, flashSale=False, discountRate=10)
                  for i in range(1, 8)]
-        deals[5]["flashSale"] = True   # gm-6 최우선
-        deals[2]["onlineLowest"] = True  # gm-3 다음
+        deals[5]["flashSale"] = True   # gm-6 flashSale 최우선
+        deals[2]["onlineLowest"] = True  # gm-3 onlineLowest 최우선
         self.write_gmarket(deals)
         with mock.patch.dict(os.environ, self.telegram_env(), clear=True):
             first = self.mod.notify_gmarket_telegram()
-            self.assertEqual(first, 5)
-            self.assertEqual(len(self.telegram_calls), 5)
+            self.assertEqual(first, 3)
+            self.assertEqual(len(self.telegram_calls), 3)
             captions = [c["payload"]["caption"] for c in self.telegram_calls]
-            # 우선순위(플래시세일 → 온라인 최저가)가 먼저 나간다
-            self.assertIn("gm-6", captions[0])
-            self.assertIn("gm-3", captions[1])
+            # 우선순위(온라인 최저가 → 플래시세일 → ID 순)가 먼저 나간다
+            self.assertIn("gm-3", captions[0])
+            self.assertIn("gm-6", captions[1])
+            self.assertIn("gm-1", captions[2])
+            # 실제 발송된 건만 sentGmarketIds 에 기록 → 탈락 후보는 다음 회차에 이어서 발송
+            self.assertEqual(sorted(self.read_history()["_meta"]["sentGmarketIds"]),
+                             ["gm-1", "gm-3", "gm-6"])
             second = self.mod.notify_gmarket_telegram()
-            self.assertEqual(second, 2)
-            self.assertEqual(len(self.telegram_calls), 7)
+            self.assertEqual(second, 3)
+            self.assertEqual(len(self.telegram_calls), 6)
             third = self.mod.notify_gmarket_telegram()
-            self.assertEqual(third, 0)
+            self.assertEqual(third, 1)
+            self.assertEqual(len(self.telegram_calls), 7)
+            fourth = self.mod.notify_gmarket_telegram()
+            self.assertEqual(fourth, 0)
         self.assertEqual(len(self.read_history()["_meta"]["sentGmarketIds"]), 7)
 
     # ---- 발송 이력은 최근 500개 유지 ----
@@ -404,11 +412,9 @@ class GmarketTelegramTest(unittest.TestCase):
                 return self.mod.main()
 
         self.assertEqual(run(), 0)
-        # 쿠팡 1건 + G마켓 2건 = 3건, 쿠팡이 먼저
+        # 3사 합산 3건 상한: G마켓(onlineLowest·고할인) 2건이 쿠팡 골드박스보다 먼저
         self.assertEqual(len(self.telegram_calls), 3)
-        self.assertIn("골드박스 상품", self.telegram_calls[0]["payload"]["caption"])
-        self.assertIn("gm-main", self.telegram_calls[1]["payload"]["caption"])
-        self.assertIn("gm-main", self.telegram_calls[2]["payload"]["caption"])
+        self.assertIn("gm-main-1", self.telegram_calls[0]["payload"]["caption"])
         meta = self.read_history()["_meta"]
         self.assertEqual(sorted(meta["sentGmarketIds"]), ["gm-main-1", "gm-main-2"])
         # 가격 히스토리 추적은 그대로 동작

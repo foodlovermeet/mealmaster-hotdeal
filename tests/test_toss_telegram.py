@@ -285,9 +285,10 @@ class TossTelegramTest(unittest.TestCase):
         self.assertTrue(caption.endswith(self.mod.TOSS_SHARELINK_DISCLOSURE))
         self.assertIn("https://toss.shopping/_m/long1", caption)
 
-    # ---- 1회 최대 5건 상한 ----
-    def test_max_five_per_run_and_priority(self):
+    # ---- 3사 합산 1회 최대 3건 상한 ----
+    def test_max_three_per_run_and_priority(self):
         self.assertEqual(self.mod.TOSS_TELEGRAM_MAX_PER_RUN, 5)
+        self.assertEqual(self.mod.TELEGRAM_TOTAL_MAX_PER_RUN, 3)
         deals = [toss_deal("p%02d" % i, flashSale=False, lowest30d=False, isNextDay=False,
                            rating=4.0, reviewCount=100)
                  for i in range(1, 8)]
@@ -297,17 +298,23 @@ class TossTelegramTest(unittest.TestCase):
         self.write_toss(deals)
         with mock.patch.dict(os.environ, self.telegram_env(), clear=True):
             first = self.mod.notify_toss_telegram()
-            self.assertEqual(first, 5)
-            self.assertEqual(len(self.telegram_calls), 5)
+            self.assertEqual(first, 3)
+            self.assertEqual(len(self.telegram_calls), 3)
             captions = [c["payload"]["caption"] for c in self.telegram_calls]
             self.assertIn("p06", captions[0])
             self.assertIn("p03", captions[1])
             self.assertIn("p04", captions[2])
+            # 실제 발송된 3건만 sentTossIds 에 기록 (탈락 4건은 다음 회차로)
+            self.assertEqual(sorted(self.read_history()["_meta"]["sentTossIds"]),
+                             ["p03", "p04", "p06"])
             second = self.mod.notify_toss_telegram()
-            self.assertEqual(second, 2)
-            self.assertEqual(len(self.telegram_calls), 7)
+            self.assertEqual(second, 3)
+            self.assertEqual(len(self.telegram_calls), 6)
             third = self.mod.notify_toss_telegram()
-            self.assertEqual(third, 0)
+            self.assertEqual(third, 1)
+            self.assertEqual(len(self.telegram_calls), 7)
+            fourth = self.mod.notify_toss_telegram()
+            self.assertEqual(fourth, 0)
         self.assertEqual(len(self.read_history()["_meta"]["sentTossIds"]), 7)
 
     # ---- 발송 이력은 최근 500개 유지 ----
@@ -459,20 +466,28 @@ class TossTelegramTest(unittest.TestCase):
                 return self.mod.main()
 
         self.assertEqual(run(), 0)
-        # 쿠팡 1건 + G마켓 1건 + 토스 2건 = 4건, 쿠팡 → G마켓 → 토스 순서
-        self.assertEqual(len(self.telegram_calls), 4)
-        self.assertIn("골드박스 상품", self.telegram_calls[0]["payload"]["caption"])
-        self.assertIn("gm-main-1", self.telegram_calls[1]["payload"]["caption"])
-        self.assertIn("toss-main", self.telegram_calls[2]["payload"]["caption"])
-        self.assertIn("toss-main", self.telegram_calls[3]["payload"]["caption"])
+        # 3사 합산 3건 상한: G마켓(onlineLowest) → 토스(선착순·최저가) → 쿠팡 골드박스
+        # 토스 2번째(main-2)는 탈락 → 발송 이력에 기록되지 않고 다음 회차에 이어서 발송
+        self.assertEqual(len(self.telegram_calls), 3)
+        self.assertIn("gm-main-1", self.telegram_calls[0]["payload"]["caption"])
+        self.assertIn("toss-main-1", self.telegram_calls[1]["payload"]["caption"])
+        self.assertIn("골드박스 상품", self.telegram_calls[2]["payload"]["caption"])
         meta = self.read_history()["_meta"]
-        self.assertEqual(sorted(meta["sentTossIds"]), ["toss-main-1", "toss-main-2"])
+        self.assertEqual(sorted(meta["sentTossIds"]), ["toss-main-1"])
         self.assertEqual(sorted(meta["sentGmarketIds"]), ["gm-main-1"])
         with open(self.history_path, "r", encoding="utf-8") as handle:
             history = json.load(handle)
         self.assertIn("G1", history["products"])
 
-        # 2회차: 같은 딜은 다시 보내지 않는다 (쿠팡·G마켓·토스 모두 0건)
+        # 2회차: 탈락했던 toss-main-2 한 건만 이어서 발송 (쿠팡·G마켓·이미 발송 토스는 0건)
+        self.telegram_calls.clear()
+        self.assertEqual(run(), 0)
+        self.assertEqual(len(self.telegram_calls), 1)
+        self.assertIn("toss-main-2", self.telegram_calls[0]["payload"]["caption"])
+        self.assertEqual(sorted(self.read_history()["_meta"]["sentTossIds"]),
+                         ["toss-main-1", "toss-main-2"])
+
+        # 3회차: 같은 딜은 다시 보내지 않는다 (쿠팡·G마켓·토스 모두 0건)
         self.telegram_calls.clear()
         self.assertEqual(run(), 0)
         self.assertEqual(self.telegram_calls, [])

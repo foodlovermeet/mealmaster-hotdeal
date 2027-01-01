@@ -67,6 +67,9 @@ PRICE_DROP_MIN_AMOUNT = 1000
 PRICE_DROP_FIELDS = ("prevPrice", "priceDropPct", "isLowest30d")
 
 TELEGRAM_API_BASE = "https://api.telegram.org"
+# 3사 합산 일반 딜 알림 1회 실행 상한 — 쿠팡·G마켓·토스 통틀어 최대 3건(정예 선별)
+TELEGRAM_TOTAL_MAX_PER_RUN = 3
+# 몰별 상한(기존 유지 · 합산 상한 3건이 항상 우선 적용된다)
 TELEGRAM_MAX_PER_RUN = 5
 TELEGRAM_CAPTION_LIMIT = 1024
 TELEGRAM_TITLE_LIMIT = 160
@@ -94,12 +97,15 @@ TOSS_SHARELINK_DISCLOSURE = (
 TELEGRAM_TOSS_HINT = (
     "<blockquote><b>💡 토스쇼핑 특가는 앱에서 최종 가격을 꼭 확인해 보세요!</b></blockquote>"
 )
-# 토스쇼핑 딜 텔레그램 발송: 1회 최대 5건, 발송 이력은 price_history.json _meta.sentTossIds 에 최근 500개 유지
+# 토스쇼핑 딜 텔레그램 발송: 몰별 상한 5건(3사 합산 3건 상한이 우선), 발송 이력은 price_history.json _meta.sentTossIds 에 최근 500개 유지
 TOSS_TELEGRAM_MAX_PER_RUN = 5
 TOSS_SENT_META_KEY = "sentTossIds"
 TOSS_SENT_LIMIT = 500
-# G마켓 딜 텔레그램 발송: 1회 최대 5건, 발송 이력은 price_history.json _meta.sentGmarketIds 에 최근 500개 유지
+# G마켓 딜 텔레그램 발송: 몰별 상한 5건(3사 합산 3건 상한이 우선), 발송 이력은 price_history.json _meta.sentGmarketIds 에 최근 500개 유지
 GMARKET_TELEGRAM_MAX_PER_RUN = 5
+# 정예 선별 점수: 몰 기본 가중치(G마켓 수수료 10% 우선) + 특가 신호 가점
+TELEGRAM_MALL_BASE_SCORE = {"gmarket": 300, "coupang": 200, "toss": 100}
+TELEGRAM_MALL_TIEBREAK = {"gmarket": 0, "coupang": 1, "toss": 2}
 GMARKET_SENT_META_KEY = "sentGmarketIds"
 GMARKET_SENT_LIMIT = 500
 # v31: 단건 캡션·아침 TOP 5 묶음 하단 — 와우·쿠폰 추가 할인 확인 유도 (텔레그램 HTML blockquote 강조 박스)
@@ -840,7 +846,7 @@ def save_sent_ids(ids, path=None):
 
 
 def telegram_priority(deal):
-    """발송 우선순위: 골드박스 → 로켓배송 → 높은 가격 → ID."""
+    """쿠팡 딜 정렬 보조 키: 골드박스 → 로켓배송 → 높은 가격 → ID."""
     return (
         0 if str(deal.get("badge") or "") == "골드박스" else 1,
         0 if deal.get("rocket") else 1,
@@ -849,10 +855,88 @@ def telegram_priority(deal):
     )
 
 
+def telegram_mall(deal):
+    """딜의 몰 구분 — gmarket / toss / coupang(기본)."""
+    mall = str((deal or {}).get("mall") or "").strip().lower()
+    return mall if mall in ("gmarket", "toss") else "coupang"
+
+
+def telegram_discount_pct(deal):
+    """할인율·하락률 중 가장 큰 값(0~50으로 상한 — 점수 가점용)."""
+    raw = max(
+        to_int(deal.get("discountRate")),
+        to_int(deal.get("discount_rate")),
+        to_int(deal.get("priceDropPct")),
+        0,
+    )
+    return min(50, raw)
+
+
+def telegram_pick_score(deal):
+    """3사 통합 정예 선별 점수(높을수록 우선).
+
+    - 몰 기본 가중치: G마켓(수수료 10%) 300 > 쿠팡 200 > 토스 100
+    - 할인·하락률: 최대 50%까지 1%당 2점(최대 100점)
+    - G마켓: onlineLowest +100 · flashSale +60 · 스타배송 +10
+    - 쿠팡: isLowest30d +100 · 골드박스 +30 · 로켓배송 +10
+    - 토스: flashSale +60 · isLowest30d +50 · 내일도착 +20 · 평점(최대 +30)
+    """
+    mall = telegram_mall(deal)
+    score = TELEGRAM_MALL_BASE_SCORE[mall] + telegram_discount_pct(deal) * 2
+    if mall == "gmarket":
+        if deal.get("onlineLowest"):
+            score += 100
+        if deal.get("flashSale"):
+            score += 60
+        if deal.get("isStarDelivery"):
+            score += 10
+    elif mall == "coupang":
+        if deal.get("isLowest30d"):
+            score += 100
+        if str(deal.get("badge") or "") == "골드박스":
+            score += 30
+        if deal.get("rocket"):
+            score += 10
+    else:
+        if deal.get("flashSale"):
+            score += 60
+        if deal.get("isLowest30d") or deal.get("lowest30d"):
+            score += 50
+        if deal.get("isNextDay"):
+            score += 20
+        try:
+            rating = float(deal.get("rating") or 0)
+        except (TypeError, ValueError):
+            rating = 0.0
+        score += min(30, max(0, int(round(rating * 6))))
+    return score
+
+
+def telegram_pick_priority(deal):
+    """3사 통합 정렬 키: 점수 내림차순 → 몰 순위 → 몰별 기존 우선순위."""
+    mall = telegram_mall(deal)
+    if mall == "gmarket":
+        tie = gmarket_priority(deal)
+    elif mall == "toss":
+        tie = toss_priority(deal)
+    else:
+        tie = telegram_priority(deal)
+    return (-telegram_pick_score(deal), TELEGRAM_MALL_TIEBREAK[mall], tie)
+
+
+def pick_telegram_top_deals(candidates, limit=None):
+    """3사 합산 후보 중 정예 상위 N건(기본·최대 TELEGRAM_TOTAL_MAX_PER_RUN = 3)."""
+    if limit is None:
+        limit = TELEGRAM_TOTAL_MAX_PER_RUN
+    limit = max(0, min(int(limit), TELEGRAM_TOTAL_MAX_PER_RUN))
+    items = [d for d in (candidates or []) if isinstance(d, dict)]
+    return sorted(items, key=telegram_pick_priority)[:limit]
+
+
 def pick_telegram_deals(candidates, limit=None):
-    """새로 등장한 딜 중 우선순위 상위 N개(기본 5개)만 고른다."""
-    limit = TELEGRAM_MAX_PER_RUN if limit is None else max(0, int(limit))
-    return sorted(candidates, key=telegram_priority)[:limit]
+    """쿠팡 새 딜 중 3사 합산 상한(최대 3건) 안에서 우선순위 상위 N개만 고른다."""
+    cap = TELEGRAM_MAX_PER_RUN if limit is None else max(0, int(limit))
+    return pick_telegram_top_deals(candidates, min(cap, TELEGRAM_TOTAL_MAX_PER_RUN))
 
 
 def is_quiet_hours_kst(now=None):
@@ -1249,11 +1333,42 @@ def send_telegram_deal(token, chat_id, deal, now=None):
     return telegram_api_call(token, "sendMessage", payload)
 
 
+def collect_coupang_telegram_candidates(deals, previous_ids=None, sent_path=None):
+    """쿠팡 후보: 직전 deals.json ID·sent_telegram.json 기록을 뺀 새 딜."""
+    already = load_sent_ids(sent_path) | set(str(x) for x in (previous_ids or ()))
+    candidates = []
+    seen = set()
+    for deal in deals or []:
+        if not isinstance(deal, dict):
+            continue
+        deal_id = str(deal.get("id") or "")
+        if not deal_id or deal_id in seen or deal_id in already:
+            continue
+        seen.add(deal_id)
+        item = dict(deal)
+        item["mall"] = "coupang"
+        candidates.append(item)
+    return candidates
+
+
+def send_telegram_targets(token, chat_id, targets, now=None):
+    """선정된 딜 목록을 차례로 전송하고, 실제 발송에 성공한 딜만 반환한다."""
+    sent = []
+    for deal in targets:
+        try:
+            send_telegram_deal(token, chat_id, deal, now=now)
+            sent.append(deal)
+        except Exception as exc:  # noqa: BLE001
+            log("Telegram send failed [%s]: %s" % (deal.get("id"), exc))
+    return sent
+
+
 def notify_telegram(deals, previous_ids=None, sent_path=None):
-    """이번 실행에서 새로 등장한 딜 중 최대 5개만 텔레그램으로 알린다.
+    """쿠팡 새 딜 중 3사 합산 상한(최대 3건) 안에서 정예 상위만 텔레그램으로 알린다.
 
     - TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 가 둘 다 없으면 아무것도 하지 않는다.
     - 직전 deals.json 에 있던 ID 와 data/sent_telegram.json 에 기록된 ID 는 건너뛴다.
+    - 실제 발송에 성공한 딜만 sent_telegram.json 에 기록한다.
     - 어떤 실패가 나도 예외를 밖으로 던지지 않는다 (deals.json 갱신 보호).
     """
     token, chat_id = telegram_config()
@@ -1262,29 +1377,22 @@ def notify_telegram(deals, previous_ids=None, sent_path=None):
 
     path = sent_path or SENT_TELEGRAM_PATH
     try:
-        already = load_sent_ids(path) | set(str(x) for x in (previous_ids or ()))
-        new_deals = [d for d in deals if str(d.get("id") or "") not in already]
-        if not new_deals:
+        candidates = collect_coupang_telegram_candidates(deals, previous_ids, path)
+        if not candidates:
             log("Telegram: no new deals to notify")
             return 0
 
-        targets = pick_telegram_deals(new_deals)
-        sent = 0
-        for deal in targets:
-            try:
-                send_telegram_deal(token, chat_id, deal)
-                sent += 1
-            except Exception as exc:  # noqa: BLE001
-                log("Telegram send failed [%s]: %s" % (deal.get("id"), exc))
-        log("Telegram: %d new deals, sent %d" % (len(new_deals), sent))
+        targets = pick_telegram_top_deals(candidates, TELEGRAM_TOTAL_MAX_PER_RUN)
+        sent_deals = send_telegram_targets(token, chat_id, targets)
+        log("Telegram: %d new deals, sent %d" % (len(candidates), len(sent_deals)))
 
-        # 이번 실행에서 본 딜은 모두 기록해 다음 실행에서 다시 보내지 않는다.
-        record = already | set(str(d.get("id") or "") for d in deals)
-        try:
-            save_sent_ids(record, path)
-        except OSError as exc:
-            log("Telegram: could not save sent state: %s" % exc)
-        return sent
+        if sent_deals:
+            try:
+                record = load_sent_ids(path) | set(str(d.get("id") or "") for d in sent_deals)
+                save_sent_ids(record, path)
+            except OSError as exc:
+                log("Telegram: could not save sent state: %s" % exc)
+        return len(sent_deals)
     except Exception as exc:  # noqa: BLE001
         log("Telegram notification skipped after error: %s" % exc)
         return 0
@@ -1370,9 +1478,9 @@ def gmarket_priority(deal):
 
 
 def pick_gmarket_deals(candidates, limit=None):
-    """신규 G마켓 딜 중 우선순위 상위 N개(기본 5개)만 고른다."""
-    limit = GMARKET_TELEGRAM_MAX_PER_RUN if limit is None else max(0, int(limit))
-    return sorted(candidates, key=gmarket_priority)[:limit]
+    """신규 G마켓 딜 중 3사 합산 상한(최대 3건) 안에서 우선순위 상위 N개만 고른다."""
+    cap = GMARKET_TELEGRAM_MAX_PER_RUN if limit is None else max(0, int(limit))
+    return pick_telegram_top_deals(candidates, min(cap, TELEGRAM_TOTAL_MAX_PER_RUN))
 
 
 def load_sent_gmarket_ids(path=None):
@@ -1412,13 +1520,34 @@ def save_sent_gmarket_ids(ids, path=None, now=None):
     save_price_history(products, path=path, now=now, meta=meta)
 
 
+def collect_gmarket_telegram_candidates(gmarket_path=None, history_path=None, now=None):
+    """G마켓 텔레그램 후보: 유효·미만료·미발송 딜과 기존 발송 ID 목록."""
+    history_path = os.fspath(history_path or PRICE_HISTORY_PATH)
+    now_kst = kst_now(now)
+    sent_ids = load_sent_gmarket_ids(history_path)
+    sent_set = set(sent_ids)
+    candidates = []
+    seen = set()
+    for raw in load_gmarket_deals(gmarket_path):
+        deal = normalize_gmarket_deal(raw)
+        if not deal or deal["id"] in seen:
+            continue
+        seen.add(deal["id"])
+        if is_gmarket_deal_expired(deal, now=now_kst):
+            continue
+        if deal["id"] in sent_set:
+            continue
+        candidates.append(deal)
+    return candidates, sent_ids
+
+
 def notify_gmarket_telegram(gmarket_path=None, history_path=None, now=None):
-    """data/gmarket_deals.json 의 유효한 신규 G마켓 딜을 텔레그램으로 최대 5건 전송.
+    """data/gmarket_deals.json 의 유효한 신규 G마켓 딜을 텔레그램으로 최대 3건 전송.
 
     - TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 가 없으면 조용히 0 반환.
     - expiresAt <= now 인 만료 딜은 보내지 않는다.
     - 발송 이력은 price_history.json `_meta.sentGmarketIds`(최근 500개)로 관리해
-      중복 발송 0건을 보장한다.
+      중복 발송 0건을 보장한다. 실제 발송된 딜만 기록해 탈락 후보는 다음 회차 기회를 갖는다.
     - gmarket_deals.json 은 읽기만 한다. 어떤 실패도 예외를 밖으로 던지지 않는다.
     """
     token, chat_id = telegram_config()
@@ -1427,32 +1556,15 @@ def notify_gmarket_telegram(gmarket_path=None, history_path=None, now=None):
     now_kst = kst_now(now)
     history_path = os.fspath(history_path or PRICE_HISTORY_PATH)
     try:
-        sent_ids = load_sent_gmarket_ids(history_path)
-        sent_set = set(sent_ids)
-        candidates = []
-        seen = set()
-        for raw in load_gmarket_deals(gmarket_path):
-            deal = normalize_gmarket_deal(raw)
-            if not deal or deal["id"] in seen:
-                continue
-            seen.add(deal["id"])
-            if is_gmarket_deal_expired(deal, now=now_kst):
-                continue
-            if deal["id"] in sent_set:
-                continue
-            candidates.append(deal)
+        candidates, sent_ids = collect_gmarket_telegram_candidates(
+            gmarket_path, history_path, now_kst)
         if not candidates:
             log("G마켓 텔레그램: 발송할 신규 딜 없음")
             return 0
 
-        targets = pick_gmarket_deals(candidates)
-        newly_sent = []
-        for deal in targets:
-            try:
-                send_telegram_deal(token, chat_id, deal, now=now_kst)
-                newly_sent.append(deal["id"])
-            except Exception as exc:  # noqa: BLE001
-                log("G마켓 텔레그램 발송 실패 [%s]: %s" % (deal["id"], exc))
+        targets = pick_telegram_top_deals(candidates, TELEGRAM_TOTAL_MAX_PER_RUN)
+        sent_deals = send_telegram_targets(token, chat_id, targets, now=now_kst)
+        newly_sent = [deal["id"] for deal in sent_deals]
         log("G마켓 텔레그램: 신규 %d건 중 %d건 발송" % (len(candidates), len(newly_sent)))
 
         if newly_sent:
@@ -1546,9 +1658,9 @@ def toss_priority(deal):
 
 
 def pick_toss_deals(candidates, limit=None):
-    """신규 토스 딜 중 우선순위 상위 N개(기본 5개)만 고른다."""
-    limit = TOSS_TELEGRAM_MAX_PER_RUN if limit is None else max(0, int(limit))
-    return sorted(candidates, key=toss_priority)[:limit]
+    """신규 토스 딜 중 3사 합산 상한(최대 3건) 안에서 우선순위 상위 N개만 고른다."""
+    cap = TOSS_TELEGRAM_MAX_PER_RUN if limit is None else max(0, int(limit))
+    return pick_telegram_top_deals(candidates, min(cap, TELEGRAM_TOTAL_MAX_PER_RUN))
 
 
 def load_sent_toss_ids(path=None):
@@ -1587,13 +1699,34 @@ def save_sent_toss_ids(ids, path=None, now=None):
     save_price_history(products, path=path, now=now, meta=meta)
 
 
+def collect_toss_telegram_candidates(toss_path=None, history_path=None, now=None):
+    """토스 텔레그램 후보: 유효·미만료·미발송 딜과 기존 발송 ID 목록."""
+    history_path = os.fspath(history_path or PRICE_HISTORY_PATH)
+    now_kst = kst_now(now)
+    sent_ids = load_sent_toss_ids(history_path)
+    sent_set = set(sent_ids)
+    candidates = []
+    seen = set()
+    for raw in load_toss_deals(toss_path):
+        deal = normalize_toss_deal(raw)
+        if not deal or deal["id"] in seen:
+            continue
+        seen.add(deal["id"])
+        if is_toss_deal_expired(deal, now=now_kst):
+            continue
+        if deal["id"] in sent_set:
+            continue
+        candidates.append(deal)
+    return candidates, sent_ids
+
+
 def notify_toss_telegram(toss_path=None, history_path=None, now=None):
-    """data/toss_deals.json 의 유효한 신규 토스쇼핑 딜을 텔레그램으로 최대 5건 전송.
+    """data/toss_deals.json 의 유효한 신규 토스쇼핑 딜을 텔레그램으로 최대 3건 전송.
 
     - TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 가 없으면 조용히 0 반환.
     - expiresAt <= now 인 만료 딜은 보내지 않는다.
     - 발송 이력은 price_history.json `_meta.sentTossIds`(최근 500개)로 관리해
-      중복 발송 0건을 보장한다.
+      중복 발송 0건을 보장한다. 실제 발송된 딜만 기록해 탈락 후보는 다음 회차 기회를 갖는다.
     - toss_deals.json 은 읽기만 한다. 어떤 실패도 예외를 밖으로 던지지 않는다.
     """
     token, chat_id = telegram_config()
@@ -1602,32 +1735,15 @@ def notify_toss_telegram(toss_path=None, history_path=None, now=None):
     now_kst = kst_now(now)
     history_path = os.fspath(history_path or PRICE_HISTORY_PATH)
     try:
-        sent_ids = load_sent_toss_ids(history_path)
-        sent_set = set(sent_ids)
-        candidates = []
-        seen = set()
-        for raw in load_toss_deals(toss_path):
-            deal = normalize_toss_deal(raw)
-            if not deal or deal["id"] in seen:
-                continue
-            seen.add(deal["id"])
-            if is_toss_deal_expired(deal, now=now_kst):
-                continue
-            if deal["id"] in sent_set:
-                continue
-            candidates.append(deal)
+        candidates, sent_ids = collect_toss_telegram_candidates(
+            toss_path, history_path, now_kst)
         if not candidates:
             log("토스 텔레그램: 발송할 신규 딜 없음")
             return 0
 
-        targets = pick_toss_deals(candidates)
-        newly_sent = []
-        for deal in targets:
-            try:
-                send_telegram_deal(token, chat_id, deal, now=now_kst)
-                newly_sent.append(deal["id"])
-            except Exception as exc:  # noqa: BLE001
-                log("토스 텔레그램 발송 실패 [%s]: %s" % (deal["id"], exc))
+        targets = pick_telegram_top_deals(candidates, TELEGRAM_TOTAL_MAX_PER_RUN)
+        sent_deals = send_telegram_targets(token, chat_id, targets, now=now_kst)
+        newly_sent = [deal["id"] for deal in sent_deals]
         log("토스 텔레그램: 신규 %d건 중 %d건 발송" % (len(candidates), len(newly_sent)))
 
         if newly_sent:
@@ -1638,6 +1754,68 @@ def notify_toss_telegram(toss_path=None, history_path=None, now=None):
         return len(newly_sent)
     except Exception as exc:  # noqa: BLE001
         log("토스 텔레그램 알림 건너뜀: %s" % exc)
+        return 0
+
+
+def notify_telegram_all(coupang_deals, previous_ids=None, sent_path=None,
+                        gmarket_path=None, toss_path=None, history_path=None, now=None):
+    """3사(쿠팡·G마켓·토스) 신규 딜을 합쳐 정예 상위 최대 3건만 한 번에 발송한다.
+
+    - 쿠팡·G마켓·토스를 통틀어 1회 실행 sent_count <= TELEGRAM_TOTAL_MAX_PER_RUN(3) 보장.
+    - 점수: G마켓(onlineLowest/flashSale/할인율) → 쿠팡(isLowest30d/할인율) → 토스 특가.
+    - 실제 발송에 성공한 딜만 해당 몰의 발송 이력(sent_telegram.json,
+      _meta.sentGmarketIds, _meta.sentTossIds)에 기록 → 탈락 후보는 다음 회차 재도전.
+    - TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 가 없으면 아무것도 하지 않는다.
+    - 어떤 실패도 예외를 밖으로 던지지 않는다.
+    """
+    token, chat_id = telegram_config()
+    if not token or not chat_id:
+        return 0
+    now_kst = kst_now(now)
+    sent_path = sent_path or SENT_TELEGRAM_PATH
+    history_path = os.fspath(history_path or PRICE_HISTORY_PATH)
+    try:
+        coupang_candidates = collect_coupang_telegram_candidates(
+            coupang_deals, previous_ids, sent_path)
+        gmarket_candidates, gmarket_sent_ids = collect_gmarket_telegram_candidates(
+            gmarket_path, history_path, now_kst)
+        toss_candidates, toss_sent_ids = collect_toss_telegram_candidates(
+            toss_path, history_path, now_kst)
+        candidates = coupang_candidates + gmarket_candidates + toss_candidates
+        if not candidates:
+            log("텔레그램 통합: 발송할 신규 딜 없음")
+            return 0
+
+        targets = pick_telegram_top_deals(candidates, TELEGRAM_TOTAL_MAX_PER_RUN)
+        sent_deals = send_telegram_targets(token, chat_id, targets, now=now_kst)
+        coupang_new = [d["id"] for d in sent_deals if telegram_mall(d) == "coupang"]
+        gmarket_new = [d["id"] for d in sent_deals if telegram_mall(d) == "gmarket"]
+        toss_new = [d["id"] for d in sent_deals if telegram_mall(d) == "toss"]
+
+        if coupang_new:
+            try:
+                save_sent_ids(load_sent_ids(sent_path) | set(coupang_new), sent_path)
+            except OSError as exc:
+                log("텔레그램: could not save coupang sent state: %s" % exc)
+        if gmarket_new:
+            try:
+                save_sent_gmarket_ids(gmarket_sent_ids + gmarket_new,
+                                      path=history_path, now=now_kst)
+            except OSError as exc:
+                log("G마켓 텔레그램: 발송 기록 저장 실패: %s" % exc)
+        if toss_new:
+            try:
+                save_sent_toss_ids(toss_sent_ids + toss_new,
+                                   path=history_path, now=now_kst)
+            except OSError as exc:
+                log("토스 텔레그램: 발송 기록 저장 실패: %s" % exc)
+
+        log("텔레그램 통합: 신규 %d건 중 %d건 발송 (G마켓 %d · 쿠팡 %d · 토스 %d)"
+            % (len(candidates), len(sent_deals),
+               len(gmarket_new), len(coupang_new), len(toss_new)))
+        return len(sent_deals)
+    except Exception as exc:  # noqa: BLE001
+        log("텔레그램 통합 알림 건너뜀: %s" % exc)
         return 0
 
 
@@ -1741,9 +1919,9 @@ def main():
         except OSError as exc:
             log("Could not save price history: %s" % exc)
 
-    # 텔레그램 자동 알림 (실패해도 deals.json 갱신 결과에는 영향 없음)
+    # 텔레그램 자동 알림 — 3사 합산 정예 상위 최대 3건 (실패해도 deals.json 갱신에는 영향 없음)
     try:
-        notify_telegram(selected, previous_ids)
+        notify_telegram_all(selected, previous_ids)
     except Exception as exc:  # noqa: BLE001
         log("Telegram notification skipped after error: %s" % exc)
 
@@ -1752,18 +1930,6 @@ def main():
         notify_morning_digest(selected)
     except Exception as exc:  # noqa: BLE001
         log("Morning digest skipped after error: %s" % exc)
-
-    # G마켓 수동 엄선 특가 텔레그램 알림 (유효한 신규 딜만 · 1회 최대 5건 · price_history.json _meta 기록)
-    try:
-        notify_gmarket_telegram()
-    except Exception as exc:  # noqa: BLE001
-        log("G마켓 텔레그램 알림 건너뜀: %s" % exc)
-
-    # v36: 토스쇼핑 쉐어링크 특가 텔레그램 알림 (유효한 신규 딜만 · 1회 최대 5건 · price_history.json _meta 기록)
-    try:
-        notify_toss_telegram()
-    except Exception as exc:  # noqa: BLE001
-        log("토스 텔레그램 알림 건너뜀: %s" % exc)
     return 0
 
 
