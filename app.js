@@ -1158,11 +1158,11 @@
      히어로 행과 같은 높이(52/62/48px)·모서리(14/16/12px)·상하 패딩(5/6/4px)에
      항목별 포인트 컬러 + 짧은 라벨 + 초소형 서브 텍스트 */
   var TOSS_LAND_META = {
-    flash:  { icon: '⚡', label: '선착순특가', sub: '매일 00시', tone: 'is-flash' },
-    lowest: { icon: '💰', label: '최저가보상', sub: '10배 보상', tone: 'is-lowest' },
-    oasis:  { icon: '🌙', label: '오아시스', sub: '새벽배송', tone: 'is-oasis' },
-    beauty: { icon: '✨', label: '뷰티', sub: '특가', tone: 'is-beauty' },
-    home:   { icon: '🛍️', label: '쇼핑홈', sub: '전체', tone: 'is-home' }
+    flash:  { icon: '⚡', label: '선착순특가', sub: '토스 · 매일 00시', tone: 'is-flash' },
+    lowest: { icon: '💰', label: '최저가보상', sub: '토스 · 10배 보상', tone: 'is-lowest' },
+    oasis:  { icon: '🌙', label: '오아시스', sub: '토스 · 새벽배송', tone: 'is-oasis' },
+    beauty: { icon: '✨', label: '뷰티', sub: '토스 · 특가', tone: 'is-beauty' },
+    home:   { icon: '🛍️', label: '쇼핑홈', sub: '토스 · 전체', tone: 'is-home' }
   };
 
   function tossLandMeta(link) {
@@ -1760,7 +1760,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v37',
+      version: 'v38',
       computeUnitPrice: computeUnitPrice,
       formatClockKst: formatClockKst,
       formatRemaining: formatRemaining,

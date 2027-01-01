@@ -151,11 +151,11 @@ class TossIsolationTest(unittest.TestCase):
 
 
 class TossServiceWorkerTest(unittest.TestCase):
-    def test_cache_version_is_v37(self):
+    def test_cache_version_is_v38(self):
         sw = read(SW_JS_PATH)
-        self.assertIn("mealmaster-hotdeal-v37", sw)
+        self.assertIn("mealmaster-hotdeal-v38", sw)
         self.assertNotIn("mealmaster-hotdeal-v36", sw)
-        self.assertIn("v37", sw)
+        self.assertIn("v38", sw)
 
     def test_toss_feed_is_network_first(self):
         sw = read(SW_JS_PATH)
@@ -253,7 +253,7 @@ class TossAppJsTest(unittest.TestCase):
         self.assertIn("30일 최저가", self.src)
         self.assertIn("HERO_TIERS", self.src)
         self.assertIn("mealmaster_hotdeal_likes", self.src)
-        self.assertIn("version: 'v37'", self.src)
+        self.assertIn("version: 'v38'", self.src)
 
     def test_sort_handles_null_price(self):
         self.assertIn("return ((a.price || Infinity) - (b.price || Infinity)) || (a.order - b.order);", self.src)
