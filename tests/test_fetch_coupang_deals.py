@@ -1059,11 +1059,15 @@ class FetchCoupangDealsTest(unittest.TestCase):
         self.assertIn("골드박스 2", "\n".join(numbered))
         self.assertNotIn("골드박스 1", "\n".join(numbered))  # 가장 싼 6번째는 제외
         self.assertEqual(
-            lines[-1],
-            "🕒 09:07 KST 기준 · 이 글의 링크로 구매하면 일정 수수료를 받을 수 있어요.",
+            lines[-2],
+            "🕒 09:07 KST 기준",
         )
         self.assertEqual(
-            lines[-2],
+            lines[-1],
+            "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        )
+        self.assertEqual(
+            lines[-3],
             "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>",
         )
         # price_history.json _meta 에 오늘 KST 날짜 기록
@@ -1158,7 +1162,10 @@ class FetchCoupangDealsTest(unittest.TestCase):
             lines[-2],
             "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>",
         )
-        self.assertEqual(lines[-1], "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요.")
+        self.assertEqual(
+            lines[-1],
+            "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        )
         self.assertIn("💰 <b><u>8,000원</u> (와우가? ↓)</b>", caption)
 
     def test_telegram_caption_footer_survives_long_title(self):
@@ -1172,7 +1179,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
             caption.endswith(
                 "🕒 18:45 KST 확인\n"
                 "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>\n"
-                "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
+                "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
             )
         )
         self.assertIn("<blockquote>", caption)
@@ -1261,7 +1268,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
         )
         self.assertTrue(caption.endswith(
             "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>\n"
-            "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
+            "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
         ))
         self.assertNotIn("<a href", caption)
         self.assertNotIn("reply_markup", caption)
@@ -1329,6 +1336,67 @@ class FetchCoupangDealsTest(unittest.TestCase):
                 self.mod.telegram_api_call("123:TOK", "sendMessage", {"chat_id": "1", "text": "hi"})
         self.assertIn("chat not found", str(ctx.exception))
         self.assertNotIn("123:TOK", str(ctx.exception))
+
+    # ---- v34: 텔레그램 대가성 문구 공식 표준 강화 ----
+    def test_telegram_disclosure_constants_use_official_wording(self):
+        self.assertEqual(
+            self.mod.TELEGRAM_CAPTION_DISCLOSURE,
+            "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        )
+        self.assertEqual(
+            self.mod.TELEGRAM_DIGEST_FOOTER % "09:07",
+            "🕒 09:07 KST 기준\n"
+            "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        )
+        self.assertEqual(
+            self.mod.GMARKET_CURATOR_DISCLOSURE,
+            "※ 이 게시물은 G마켓 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        )
+
+    def test_caption_and_digest_end_with_full_disclosure(self):
+        self.set_kst(9, 7)
+        caption = self.mod.build_telegram_caption(self.base_telegram_deal())
+        self.assertTrue(caption.endswith(self.mod.TELEGRAM_CAPTION_DISCLOSURE))
+        self.assertEqual(caption.count("쿠팡 파트너스 활동의 일환으로"), 1)
+        self.assertNotIn("수수료를 받을 수 있어요", caption)
+
+        deals = [{"id": "A", "title": "상품", "price": 10000, "url": "https://x/a",
+                  "badge": "골드박스", "source": "goldbox"}]
+        digest = self.mod.build_morning_digest(deals)
+        self.assertTrue(
+            digest.endswith(
+                "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+            )
+        )
+        self.assertIn(
+            "🕒 09:07 KST 기준\n"
+            "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+            digest,
+        )
+        self.assertNotIn("일정 수수료를 받을 수 있어요", digest)
+
+    def test_disclosure_not_trimmed_at_1024_limit(self):
+        self.set_kst(18, 45)
+        long_url = "https://link.coupang.com/re/AFFSDP?" + "p=1&" * 90
+        caption = self.mod.build_telegram_caption(
+            dict(self.base_telegram_deal(title="가" * 3000, url=long_url))
+        )
+        self.assertLessEqual(len(caption), self.mod.TELEGRAM_CAPTION_LIMIT)
+        self.assertTrue(caption.endswith(self.mod.TELEGRAM_CAPTION_DISCLOSURE))
+        self.assertIn(self.mod.TELEGRAM_WOW_HINT, caption)
+        self.assertIn("🕒 18:45 KST 확인", caption)
+        self.assertEqual(caption.count("쿠팡 파트너스 활동의 일환으로"), 1)
+
+    def test_gmarket_deals_get_gmarket_curator_disclosure(self):
+        gm = self.base_telegram_deal(mall="gmarket", badge="쿠폰가", rocket=False)
+        self.assertEqual(self.mod.telegram_disclosure_for(gm), self.mod.GMARKET_CURATOR_DISCLOSURE)
+        caption = self.mod.build_telegram_caption(gm)
+        self.assertTrue(caption.endswith(self.mod.GMARKET_CURATOR_DISCLOSURE))
+        self.assertNotIn("쿠팡 파트너스", caption)
+        self.assertEqual(
+            self.mod.telegram_disclosure_for(self.base_telegram_deal()),
+            self.mod.TELEGRAM_CAPTION_DISCLOSURE,
+        )
 
 
 if __name__ == "__main__":

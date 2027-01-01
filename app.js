@@ -1,12 +1,15 @@
 /* ==========================================================================
    식단선생 핫딜 — app.js
-   data/deals.json 을 읽어 히어로(오늘의 초특가)·카테고리 칩·검색·
-   섹션별 가로 스크롤(펼쳐보기)·모달을 그린다.
+   data/deals.json(쿠팡 자동 갱신) + data/gmarket_deals.json(G마켓 수동 엄선 특가)을
+   읽어 히어로(오늘의 초특가)·카테고리 칩·검색·섹션별 가로 스크롤(펼쳐보기)·모달을 그린다.
+   v34: G마켓 수동 엄선 특가 연동 (초록 G마켓 배지 · 온라인 최저가 · 플래시세일 · 마감 임박 · 만료 자동 숨김)
    ========================================================================== */
 (function () {
   'use strict';
 
   var DEALS_URL = 'data/deals.json';
+  /* v34: G마켓 수동 엄선 특가 — 쿠팡 30분 자동 갱신과 완전히 분리된 파일 */
+  var GMARKET_DEALS_URL = 'data/gmarket_deals.json';
   var CONFIG_URL = 'data/config.json';
 
   /* 카테고리 칩(v23) — 확정 순서·이름. 식품은 제목 키워드로 실시간 세분화한다.
@@ -38,7 +41,10 @@
 
   function isUnitPriceCategory(category) {
     if (!category) return true;
-    return category === '식품' || category === '로켓프레시' || category === '신선';
+    /* v34: G마켓은 품목 카테고리(육류·닭 … 생수·음료)로 들어오므로 식품 계열 칩도 단가 계산 대상에 넣는다 */
+    return category === '식품' || category === '로켓프레시' || category === '신선' ||
+      category === '육류·닭' || category === '수산물' || category === '밀키트·간편식' ||
+      category === '라면·간식' || category === '생수·음료';
   }
 
   function unitPriceValid(unit, total) {
@@ -57,6 +63,37 @@
     var total = Math.round(Number(price) || 0);
     if (!text || total <= 0) return '';
     if (NON_FOOD_TITLE_RE.test(text) || NON_FOOD_UNIT_RE.test(text)) return '';
+
+    /* v34: G마켓 혼합 구성(예: '210mlx30캔 + 355ml 24캔')은 용량×수량을 전부 합산해
+       100ml당/100g당으로 계산한다. (단일 구성은 기존 1개당 규칙 유지) */
+    var comboRe = /(\d+(?:\.\d+)?)\s*(ml|l|g|kg)\s*(?:[x×*]\s*)?(\d{1,3})\s*(?:캔|개입|개|병|팩|봉|포|입)/gi;
+    var comboMl = 0;
+    var comboG = 0;
+    var comboCount = 0;
+    var cm;
+    while ((cm = comboRe.exec(text)) !== null) {
+      var cAmount = parseFloat(cm[1]);
+      var cQty = parseInt(cm[3], 10);
+      if (!isFinite(cAmount) || cAmount <= 0 || !isFinite(cQty) || cQty <= 0) continue;
+      var cUnit = cm[2].toLowerCase();
+      comboCount++;
+      if (cUnit === 'ml') comboMl += cAmount * cQty;
+      else if (cUnit === 'l') comboMl += cAmount * 1000 * cQty;
+      else if (cUnit === 'g') comboG += cAmount * cQty;
+      else if (cUnit === 'kg') comboG += cAmount * 1000 * cQty;
+    }
+    if (comboCount >= 2) {
+      if (comboMl > 0) {
+        var mixedPer100ml = Math.round(total / comboMl * 100);
+        if (unitPriceValid(mixedPer100ml, total)) return '100ml당 ' + mixedPer100ml.toLocaleString('ko-KR') + '원';
+        return '';
+      }
+      if (comboG > 0) {
+        var mixedPer100g = Math.round(total / comboG * 100);
+        if (unitPriceValid(mixedPer100g, total)) return '100g당 ' + mixedPer100g.toLocaleString('ko-KR') + '원';
+        return '';
+      }
+    }
 
     var countRe = new RegExp(UNIT_COUNT_SRC, 'g');
     var m;
@@ -97,7 +134,7 @@
   }
 
   function isFoodKeywordDeal(deal) {
-    if (deal.category === '주방가전' || deal.category === '생활가전') return false;
+    if (deal.category === '주방가전' || deal.category === '생활가전' || deal.category === '생활잡화') return false;
     if (deal.category !== '식품' && deal.category !== '로켓프레시' && KITCHEN_GEAR_RE.test(deal.title || '')) return false;
     return true;
   }
@@ -110,26 +147,28 @@
   }
 
   /* v27: 칩 바 2줄 분리 — 각 칩의 row 로 1줄(filter)·2줄(category)을 나눈다.
-     1줄: 전체 · ❤️ 찜함(1개 이상일 때만) · 오늘의 특가 · 로켓배송 · 인기 핫딜 · 로켓프레시
+     1줄: 전체 · G마켓(v34 · 딜 있을 때만) · ❤️ 찜함(1개 이상일 때만) · 오늘의 특가 · 로켓배송 · 인기 핫딜 · 로켓프레시
      2줄: 육류·닭 · 수산물 · 밀키트·간편식 · 라면·간식 · 생수·음료 · 주방가전 · 생활가전 · 생활잡화
      두 줄은 각각 독립 가로 스크롤이고, 0개인 칩은 renderChips 에서 자동 숨김(전체·선택 중인 칩 제외).
      한 줄에 보이는 칩이 하나도 없으면 그 줄 자체를 숨긴다. */
   var CATEGORIES = [
     { id: 'all', row: 'filter', label: '전체', match: function () { return true; } },
+    /* v34: G마켓 수동 엄선 특가 — 만료 전 딜이 0개면 renderChipRow 에서 자동 숨김 (전체 바로 뒤) */
+    { id: 'gmarket', row: 'filter', label: 'G마켓', match: function (d) { return d.mall === 'gmarket'; } },
     /* v26: 찜한 딜만 모아 보기 — 0개면 renderChips 에서 자동 숨김 */
     { id: 'liked', row: 'filter', label: LIKED_LABEL, match: function (d) { return Boolean(state.likes[d.id]); } },
     { id: 'goldbox', row: 'filter', label: '오늘의 특가', match: function (d) { return isGoldbox(d); } },
     { id: 'rocket', row: 'filter', label: '로켓배송', match: function (d) { return d.rocket === true; } },
     { id: 'search', row: 'filter', label: '인기 핫딜', match: function (d) { return d.source === 'search'; } },
     { id: 'fresh', row: 'filter', label: '로켓프레시', match: function (d) { return d.fresh === true || d.category === '로켓프레시' || /\[로켓프레시\]/.test(d.title || ''); } },
-    { id: 'meat', row: 'category', label: '육류·닭', match: function (d) { return matchesFoodKeyword(d, MEAT_RE, true); } },
-    { id: 'seafood', row: 'category', label: '수산물', match: function (d) { return matchesFoodKeyword(d, SEAFOOD_RE, true); } },
-    { id: 'meal', row: 'category', label: '밀키트·간편식', match: function (d) { return matchesFoodKeyword(d, MEAL_RE, true); } },
-    { id: 'snack', row: 'category', label: '라면·간식', match: function (d) { return matchesFoodKeyword(d, SNACK_RE, false); } },
-    { id: 'drink', row: 'category', label: '생수·음료', match: function (d) { return matchesFoodKeyword(d, DRINK_RE, true); } },
+    { id: 'meat', row: 'category', label: '육류·닭', match: function (d) { return hasItemCategory(d, '육류·닭') || matchesFoodKeyword(d, MEAT_RE, true); } },
+    { id: 'seafood', row: 'category', label: '수산물', match: function (d) { return hasItemCategory(d, '수산물') || matchesFoodKeyword(d, SEAFOOD_RE, true); } },
+    { id: 'meal', row: 'category', label: '밀키트·간편식', match: function (d) { return hasItemCategory(d, '밀키트·간편식') || matchesFoodKeyword(d, MEAL_RE, true); } },
+    { id: 'snack', row: 'category', label: '라면·간식', match: function (d) { return hasItemCategory(d, '라면·간식') || matchesFoodKeyword(d, SNACK_RE, false); } },
+    { id: 'drink', row: 'category', label: '생수·음료', match: function (d) { return hasItemCategory(d, '생수·음료') || matchesFoodKeyword(d, DRINK_RE, true); } },
     { id: 'kitchen', row: 'category', label: '주방가전', match: function (d) { return d.category === '주방가전'; } },
     { id: 'appliance', row: 'category', label: '생활가전', match: function (d) { return d.category === '생활가전'; } },
-    { id: 'etc', row: 'category', label: '생활잡화', match: function (d) { return d.category === '기타'; } }
+    { id: 'etc', row: 'category', label: '생활잡화', match: function (d) { return d.category === '기타' || d.category === '생활잡화'; } }
   ];
 
   var CATEGORY_EMOJI = {
@@ -138,7 +177,13 @@
     '주방가전': '🍳',
     '생활가전': '🧹',
     '로켓프레시': '🥬',
-    '기타': '🧺'
+    '기타': '🧺',
+    '육류·닭': '🥩',
+    '수산물': '🐟',
+    '밀키트·간편식': '🍲',
+    '라면·간식': '🍜',
+    '생수·음료': '💧',
+    '생활잡화': '🧺'
   };
   /* v28: 하단 '카테고리' 탭 모달 — 상단 2줄 칩(CATEGORIES)과 같은 항목·개수·이모지 */
   var CAT_PICK_EMOJI = {
@@ -148,6 +193,7 @@
     rocket: '🚀',
     search: '🔥',
     fresh: '🥬',
+    gmarket: '🟢',
     meat: '🥩',
     seafood: '🐟',
     meal: '🍲',
@@ -161,6 +207,16 @@
   /* 골드박스(오늘의 특가) 판별 — '오늘의 특가' 칩·섹션 공용 기준 */
   function isGoldbox(deal) {
     return deal.source === 'goldbox' || deal.badge === '골드박스';
+  }
+
+  /* v34: G마켓 딜의 품목 카테고리(육류·닭 … 생수·음료) 직접 매칭 */
+  function hasItemCategory(deal, label) {
+    return deal.mall === 'gmarket' && deal.category === label;
+  }
+
+  /* v34: G마켓 '플래시세일·온라인 최저가'는 상단에 눈에 띄게 */
+  function hotPriority(deal) {
+    return deal.mall === 'gmarket' && (deal.flashSale || deal.onlineLowest) ? 1 : 0;
   }
 
   /* 여러 칩의 match 를 하나로 묶는 섹션용 매처 (예: meat | seafood | meal) */
@@ -179,6 +235,12 @@
      computeSections 가 위에서 이미 보여 준 상품 ID 를 seen 세트에 넣어 아래 섹션에서 제외한다.
      마지막 생활잡화(전체 매치)가 남은 딜을 모두 받아 누락 0건을 보장한다. */
   var SECTIONS = [
+    {
+      /* v34: G마켓 플래시세일·온라인 최저가를 '전체' 홈 맨 위에 강조 */
+      key: 'gmarket',
+      title: 'G마켓 초특가',
+      match: function (d) { return d.mall === 'gmarket' && (d.flashSale || d.onlineLowest); }
+    },
     {
       key: 'today',
       title: '오늘의 특가',
@@ -244,6 +306,7 @@
 
   var state = {
     deals: [],
+    allDeals: [],
     mode: 'sample',
     updatedAt: '',
     category: '전체',
@@ -338,8 +401,9 @@
     }
   }
 
-  function normalizeDeal(raw, index) {
+  function normalizeDeal(raw, index, defaultMall) {
     if (!raw || typeof raw !== 'object') return null;
+    var mall = (raw.mall === 'gmarket' || defaultMall === 'gmarket') ? 'gmarket' : 'coupang';
     var title = String(raw.title || raw.productName || '').trim();
     if (!title) return null;
 
@@ -375,13 +439,27 @@
     }
     var isLowest30d = Boolean(raw.isLowest30d != null ? raw.isLowest30d : raw.is_lowest_30d);
 
-    var categories = ['식품', '주방가전', '생활가전', '로켓프레시', '기타'];
+    var categories = ['식품', '주방가전', '생활가전', '로켓프레시', '기타',
+      '육류·닭', '수산물', '밀키트·간편식', '라면·간식', '생수·음료', '생활잡화'];
     var category = categories.indexOf(raw.category) !== -1 ? raw.category : '기타';
+
+    /* v34: G마켓 마감 시각(ISO 8601) — 지난 딜은 로딩 시점에 바로 걸러낸다 */
+    var expiresAt = typeof raw.expiresAt === 'string' ? raw.expiresAt.trim() : '';
+    var expiresTs = expiresAt ? Date.parse(expiresAt) : 0;
+    if (!isFinite(expiresTs) || expiresTs <= 0) {
+      expiresAt = '';
+      expiresTs = 0;
+    }
+
+    var imageUrl = typeof raw.imageUrl === 'string' ? raw.imageUrl.trim() : '';
+    var image = imageUrl || (typeof raw.image === 'string' ? raw.image.trim() : '');
+    var url = typeof raw.affiliateUrl === 'string' ? raw.affiliateUrl.trim() : (typeof raw.url === 'string' ? raw.url.trim() : '');
 
     return {
       id: String(raw.id != null ? raw.id : (raw.product_id != null ? raw.product_id : 'deal-' + index)),
+      mall: mall,
       title: title,
-      image: typeof raw.image === 'string' ? raw.image.trim() : '',
+      image: image,
       price: price,
       original: original,
       discount: discount,
@@ -389,16 +467,62 @@
       priceDropPct: priceDropPct,
       isLowest30d: isLowest30d,
       category: category,
-      rocket: Boolean(raw.rocket != null ? raw.rocket : raw.isRocket),
-      rocketFresh: Boolean(raw.rocket_fresh != null ? raw.rocket_fresh : raw.rocketFresh),
-      fresh: Boolean(raw.fresh != null ? raw.fresh : (raw.rocket_fresh != null ? raw.rocket_fresh : raw.rocketFresh)),
+      rocket: mall === 'gmarket' ? false : Boolean(raw.rocket != null ? raw.rocket : raw.isRocket),
+      rocketFresh: mall === 'gmarket' ? false : Boolean(raw.rocket_fresh != null ? raw.rocket_fresh : raw.rocketFresh),
+      fresh: mall === 'gmarket' ? false : Boolean(raw.fresh != null ? raw.fresh : (raw.rocket_fresh != null ? raw.rocket_fresh : raw.rocketFresh)),
       badge: typeof raw.badge === 'string' ? raw.badge.trim() : '',
       isNew: Boolean(raw.is_new != null ? raw.is_new : raw.isNew),
       source: typeof raw.source === 'string' ? raw.source.trim() : '',
       influencer: Boolean(raw.is_influencer != null ? raw.is_influencer : raw.isInfluencer) || raw.source === 'influencer',
-      url: typeof raw.url === 'string' ? raw.url.trim() : '#',
+      /* v34: G마켓 전용 필드 */
+      isStarDelivery: mall === 'gmarket' && Boolean(raw.isStarDelivery),
+      isFreeShipping: mall === 'gmarket' && Boolean(raw.isFreeShipping),
+      onlineLowest: mall === 'gmarket' && Boolean(raw.onlineLowest),
+      flashSale: mall === 'gmarket' && Boolean(raw.flashSale),
+      expiresAt: mall === 'gmarket' ? expiresAt : '',
+      expiresTs: mall === 'gmarket' ? expiresTs : 0,
+      unitPriceText: mall === 'gmarket' && typeof raw.unitPriceText === 'string' ? raw.unitPriceText.trim() : '',
+      rating: toNumber(raw.rating),
+      reviewCount: Math.round(toNumber(raw.reviewCount)),
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt.trim() : '',
+      url: url || '#',
       order: index
     };
+  }
+
+  /* v34: 마감(expiresAt)이 지난 딜은 목록·개수·히어로·카테고리 모달에서 자동 숨김 */
+  function isDealExpired(deal, now) {
+    if (!deal || !deal.expiresTs) return false;
+    return deal.expiresTs <= (now || Date.now());
+  }
+
+  function filterActiveDeals(list, now) {
+    var ts = now || Date.now();
+    return list.filter(function (d) { return !isDealExpired(d, ts); });
+  }
+
+  /* 마감까지 남은 시간 문구: 곧 마감 / N분 남음 / N시간 남음 / N일 남음 */
+  function formatRemaining(expiresAt, now) {
+    if (!expiresAt) return '';
+    var end = typeof expiresAt === 'number' ? expiresAt : Date.parse(expiresAt);
+    if (!isFinite(end) || end <= 0) return '';
+    var ms = end - (now || Date.now());
+    if (ms <= 0) return '';
+    var minutes = Math.floor(ms / 60000);
+    if (minutes < 10) return '곧 마감';
+    if (minutes < 60) return minutes + '분 남음';
+    var hours = Math.floor(minutes / 60);
+    if (hours < 24) return hours + '시간 남음';
+    return Math.floor(hours / 24) + '일 남음';
+  }
+
+  function mallName(deal) {
+    return deal && deal.mall === 'gmarket' ? 'G마켓' : '쿠팡';
+  }
+
+  function remainingText(deal) {
+    if (!deal || deal.mall !== 'gmarket' || !deal.expiresTs) return '';
+    return formatRemaining(deal.expiresTs);
   }
 
   function findCategory(label) {
@@ -587,26 +711,48 @@
     return '<span class="price-arrow" aria-hidden="true">↓</span>';
   }
 
+  /* v34: G마켓 = 초록 G마켓 배지, 쿠팡 = 기존 흰 배지 */
+  function mallBadgeHtml(deal) {
+    if (deal.mall === 'gmarket') return '<span class="badge-mall is-gmarket">G마켓</span>';
+    return '<span class="badge-mall">쿠팡</span>';
+  }
+
   function cardHtml(deal) {
     var badges = [];
     if (deal.isLowest30d) badges.push(lowestBadgeHtml());
-    if (deal.rocket) badges.push('<span class="badge badge-rocket">로켓배송</span>');
-    if (deal.rocketFresh) badges.push('<span class="badge badge-fresh">프레시</span>');
-    if (deal.badge === '마감임박') badges.push('<span class="badge badge-urgent">마감임박</span>');
-    if (deal.isNew) badges.push('<span class="badge badge-new">NEW</span>');
+    if (deal.mall === 'gmarket') {
+      if (deal.onlineLowest) badges.push('<span class="badge badge-online">온라인 최저가</span>');
+      if (deal.flashSale) badges.push('<span class="badge badge-flash">플래시세일</span>');
+      var remaining = remainingText(deal);
+      if (remaining) badges.push('<span class="badge badge-time">⏰ ' + esc(remaining) + '</span>');
+    } else {
+      if (deal.rocket) badges.push('<span class="badge badge-rocket">로켓배송</span>');
+      if (deal.rocketFresh) badges.push('<span class="badge badge-fresh">프레시</span>');
+      if (deal.isNew) badges.push('<span class="badge badge-new">NEW</span>');
+    }
+    if (deal.badge === '마감임박' && deal.mall !== 'gmarket') badges.push('<span class="badge badge-urgent">마감임박</span>');
 
     var pd = dealPriceDisplay(deal);
     var pctText = pctBadgeText(pd);
-    var unitText = computeUnitPrice(deal.title, deal.price, deal.category);
+    /* v34: G마켓은 unitPriceText 수동 지정을 우선 표시 */
+    var unitText = (deal.mall === 'gmarket' && deal.unitPriceText) || computeUnitPrice(deal.title, deal.price, deal.category);
     var liked = Boolean(state.likes[deal.id]);
-    /* v31: 가격 옆 클릭 유도 미니 알약 — 로켓배송은 '와우가?', 일반 배송은 '쿠폰가?' */
-    var wowChip = '<span class="wow-chip' + (deal.rocket ? '' : ' is-coupon') + '">' + (deal.rocket ? '와우가?' : '쿠폰가?') + '</span>';
+    /* v31: 가격 옆 클릭 유도 미니 알약 — 로켓배송은 '와우가?', 일반 배송은 '쿠폰가?'
+       v34: G마켓은 '와우가?/쿠폰가?' 대신 쿠폰가 배지(deal.badge)·스타배송(해당 시) */
+    var wowChip;
+    if (deal.mall === 'gmarket') {
+      wowChip = '';
+      if (deal.badge) wowChip += '<span class="wow-chip is-coupon">' + esc(deal.badge) + '</span>';
+      if (deal.isStarDelivery) wowChip += '<span class="wow-chip is-star">스타배송</span>';
+    } else {
+      wowChip = '<span class="wow-chip' + (deal.rocket ? '' : ' is-coupon') + '">' + (deal.rocket ? '와우가?' : '쿠폰가?') + '</span>';
+    }
 
     return '<article class="deal-card">' +
-      '<a class="deal-link" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' 쿠팡에서 보기">' +
+      '<a class="deal-link" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' ' + esc(mallName(deal)) + '에서 보기">' +
         '<div class="deal-media">' +
           mediaHtml(deal, false) +
-          '<span class="badge-mall">쿠팡</span>' +
+          mallBadgeHtml(deal) +
           (badges.length ? '<div class="badge-stack">' + badges.join('') + '</div>' : '') +
           '<button class="like-btn' + (liked ? ' is-liked' : '') + '" type="button" data-like-id="' + esc(deal.id) + '" aria-pressed="' + (liked ? 'true' : 'false') + '" aria-label="' + (liked ? '찜 해제' : '찜하기') + '">' + (liked ? '❤️' : '♡') + '</button>' +
         '</div>' +
@@ -749,7 +895,8 @@
   var HERO_FALLBACK_TIER = { key: 'tier-any', icon: '🛍️', label: '오늘의 딜' };
 
   function heroSort(a, b) {
-    return (b.discount - a.discount) ||
+    return (hotPriority(b) - hotPriority(a)) ||
+      (b.discount - a.discount) ||
       ((b.badge === '골드박스' ? 1 : 0) - (a.badge === '골드박스' ? 1 : 0)) ||
       byOrder(a, b);
   }
@@ -786,16 +933,39 @@
     return rows;
   }
 
+  /* v34: 히어로 줄 제목 앞 배지 — 쿠팡은 기존 30일 최저가, G마켓은 초록 G마켓·온라인 최저가·플래시세일
+     (마감까지 남은 시간은 히어로 CTA 알약에 표시해 상품명이 덜 잘리게 한다) */
+  function heroTagsHtml(deal) {
+    if (deal.mall !== 'gmarket') {
+      return deal.isLowest30d ? '<span class="hero-lowest">📉 30일 최저가</span>' : '';
+    }
+    var html = '<span class="hero-tag is-gmarket">G마켓</span>';
+    if (deal.onlineLowest) html += '<span class="hero-tag is-online">온라인 최저가</span>';
+    if (deal.flashSale) html += '<span class="hero-tag is-flash">플래시세일</span>';
+    return html;
+  }
+
+  function heroCtaText(deal) {
+    if (deal.mall === 'gmarket') {
+      var remaining = remainingText(deal);
+      if (remaining) return '⏰ ' + remaining;
+      if (deal.badge) return deal.badge;
+      if (deal.isStarDelivery) return '스타배송';
+      return '확인';
+    }
+    return deal.rocket ? '와우가?' : '쿠폰가?';
+  }
+
   function heroRowHtml(row) {
     var deal = row.deal;
     var pd = dealPriceDisplay(deal);
     var pctText = pctBadgeText(pd);
     var discounted = pd.pct > 0;
-    return '<a class="hero-row ' + row.tier.key + '" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(row.tier.label) + ' · ' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' 쿠팡에서 보기">' +
+    return '<a class="hero-row ' + row.tier.key + '" href="' + esc(safeUrl(deal.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(row.tier.label) + ' · ' + esc(deal.title) + ' · ' + esc(formatPrice(deal.price)) + ' ' + esc(mallName(deal)) + '에서 보기">' +
         '<span class="hero-tier" aria-hidden="true">' + esc(row.tier.icon) + '</span>' +
         '<span class="hero-row-info">' +
           '<span class="hero-row-title">' +
-            (deal.isLowest30d ? '<span class="hero-lowest">📉 30일 최저가</span>' : '') +
+            heroTagsHtml(deal) +
             esc(deal.title) +
           '</span>' +
           '<span class="hero-price-row">' +
@@ -803,7 +973,7 @@
               (discounted ? '<span class="hero-discount' + (pd.drop ? ' is-drop' : '') + '">' + pctText + '</span>' : '') +
               '<span class="hero-price">' + esc(formatPrice(deal.price)) + priceArrowHtml() + '</span>' +
             '</span>' +
-            '<span class="hero-cta" aria-hidden="true">' + (deal.rocket ? '와우가?' : '쿠폰가?') + ' <span class="hero-cta-arrow">→</span></span>' +
+            '<span class="hero-cta" aria-hidden="true">' + esc(heroCtaText(deal)) + ' <span class="hero-cta-arrow">→</span></span>' +
             (pd.ref > 0 ? '<span class="hero-original' + (pd.drop ? ' is-prev' : '') + '">' + esc(formatPrice(pd.ref)) + '</span>' : '') +
           '</span>' +
         '</span>' +
@@ -1029,6 +1199,8 @@
         if (cat.row !== rowKey) return;
         var count = countOf(cat);
         if (cat.id === 'liked' && count < 1) return;
+        /* v34: G마켓 항목은 만료 전 딜이 있을 때만(0개면 숨김) */
+        if (cat.id === 'gmarket' && count < 1) return;
         if (hideEmpty && count < 1) return;
         rows += itemHtml(cat, count);
       });
@@ -1143,6 +1315,20 @@
       '<p class="modal-note">링크가 연결되면 이 탭에서 바로 새 창으로 이동할 수 있어요. 지금은 홈에서 핫딜을 먼저 만나 보세요.</p>';
   }
 
+  function extractRawDeals(data) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.deals)) return data.deals;
+    return [];
+  }
+
+  /* v34: G마켓 수동 엄선 특가 — 파일이 없거나 실패해도 쿠팡 핫딜은 그대로 보인다 */
+  function fetchGmarketDeals() {
+    return fetch(GMARKET_DEALS_URL + '?ts=' + Date.now(), { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) { return extractRawDeals(data); })
+      .catch(function () { return []; });
+  }
+
   function loadDeals() {
     state.loaded = false;
     showSkeleton();
@@ -1154,15 +1340,21 @@
       fetch(DEALS_URL + '?ts=' + Date.now(), { cache: 'no-store' }).then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
-      })
+      }),
+      fetchGmarketDeals()
     ])
       .then(function (results) {
         var data = results[1];
-        var rawDeals = [];
-        if (Array.isArray(data)) rawDeals = data;
-        else if (data && Array.isArray(data.deals)) rawDeals = data.deals;
+        var rawDeals = extractRawDeals(data);
+        var rawGmarket = results[2] || [];
 
-        state.deals = rawDeals.map(normalizeDeal).filter(Boolean);
+        var coupangDeals = rawDeals.map(function (d, i) { return normalizeDeal(d, i, 'coupang'); }).filter(Boolean);
+        var gmarketDeals = rawGmarket.map(function (d, i) {
+          return normalizeDeal(d, coupangDeals.length + i, 'gmarket');
+        }).filter(function (d) { return Boolean(d) && d.mall === 'gmarket'; });
+
+        state.allDeals = coupangDeals.concat(gmarketDeals);
+        state.deals = filterActiveDeals(state.allDeals);
         state.mode = data && data.mode === 'live' ? 'live' : 'sample';
         state.updatedAt = data && (data.updated_at || data.updatedAt) ? (data.updated_at || data.updatedAt) : '';
         state.loaded = true;
@@ -1366,15 +1558,29 @@
     });
   }
 
+  /* ---------- v34: 마감 지난 G마켓 딜 자동 숨김 (30초마다 검사) ---------- */
+  function pruneExpiredDeals() {
+    if (!state.loaded || !state.allDeals.length) return;
+    var active = filterActiveDeals(state.allDeals);
+    if (active.length === state.deals.length) return;
+    state.deals = active;
+    renderAll();
+    if (modalOpen && els.modalRoot.classList.contains('is-cat-modal')) {
+      els.modalBody.innerHTML = sectionModalHtml();
+    }
+  }
+  setInterval(pruneExpiredDeals, 30000);
+
   /* ---------- start ---------- */
   state.likes = loadLikes();
 
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v31',
+      version: 'v34',
       computeUnitPrice: computeUnitPrice,
-      formatClockKst: formatClockKst
+      formatClockKst: formatClockKst,
+      formatRemaining: formatRemaining
     };
   }
 

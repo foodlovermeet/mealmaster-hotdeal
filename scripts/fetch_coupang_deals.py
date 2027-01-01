@@ -70,8 +70,14 @@ TELEGRAM_TIMEOUT = 15
 DISCLOSURE_LINE = (
     "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
 )
-# 단건 캡션 맨 아래 (확인 시각 + 와우·쿠폰 추가 할인 안내 + 짧은 제휴 안내)
-TELEGRAM_CAPTION_DISCLOSURE = "※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요."
+# 단건 캡션 맨 아래 (확인 시각 + 와우·쿠폰 추가 할인 안내 + 공정위/쿠팡파트너스 공식 권장 대가성 문구)
+TELEGRAM_CAPTION_DISCLOSURE = (
+    "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+)
+# 향후 G마켓 수동 엄선 특가를 텔레그램으로 보낼 때 쓰는 대가성 문구 (쿠팡 딜과 구분)
+GMARKET_CURATOR_DISCLOSURE = (
+    "※ 이 게시물은 G마켓 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+)
 # v31: 단건 캡션·아침 TOP 5 묶음 하단 — 와우·쿠폰 추가 할인 확인 유도 (텔레그램 HTML blockquote 강조 박스)
 TELEGRAM_WOW_HINT = (
     "<blockquote><b>💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></blockquote>"
@@ -84,7 +90,10 @@ TELEGRAM_DIGEST_START_HOUR = 8
 TELEGRAM_DIGEST_END_HOUR = 11
 TELEGRAM_DIGEST_TOP_N = 5
 TELEGRAM_DIGEST_TITLE = "☀️ [식단선생] 오늘의 특가 TOP 5"
-TELEGRAM_DIGEST_FOOTER = "🕒 %s KST 기준 · 이 글의 링크로 구매하면 일정 수수료를 받을 수 있어요."
+TELEGRAM_DIGEST_FOOTER = (
+    "🕒 %s KST 기준\n"
+    "※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+)
 MORNING_DIGEST_META_KEY = "morningDigestDate"
 
 DEFAULT_MIN_PRICE = 5000
@@ -848,6 +857,18 @@ def fit_escaped_text(text, limit):
     return (kept + "…") if kept else ""
 
 
+def telegram_disclosure_for(deal):
+    """딜 출처(mall)에 맞는 텔레그램 대가성 문구.
+
+    쿠팡 딜은 TELEGRAM_CAPTION_DISCLOSURE, G마켓 딜(mall == "gmarket")은
+    GMARKET_CURATOR_DISCLOSURE 를 돌려준다. 향후 G마켓 딜을 텔레그램으로
+    보낼 때도 반드시 이 헬퍼(또는 같은 문구)를 캡션 하단에 붙인다.
+    """
+    if str((deal or {}).get("mall") or "").strip().lower() == "gmarket":
+        return GMARKET_CURATOR_DISCLOSURE
+    return TELEGRAM_CAPTION_DISCLOSURE
+
+
 def build_telegram_caption(deal, now=None):
     """텔레그램 HTML 캡션: 제목·가격 + 맨 아래 평문 쿠팡 URL·확인 시각·와우·쿠폰 안내·제휴 안내.
 
@@ -889,9 +910,9 @@ def build_telegram_caption(deal, now=None):
     if prev_price > price:
         price_line += " <s>%s</s>" % "{:,}원".format(prev_price)
 
-    # 캡션 맨 아래: 평문 쿠팡 URL + 확인 시각 + 와우·쿠폰 안내 + 짧은 제휴 안내 (잘려도 이 줄들은 남긴다)
+    # 캡션 맨 아래: 평문 쿠팡 URL + 확인 시각 + 와우·쿠폰 안내 + 공식 제휴 대가성 문구 (잘려도 이 줄들은 남긴다)
     stamp = kst_now(now).strftime("%H:%M")
-    footer = "🕒 %s KST 확인\n%s\n%s" % (stamp, TELEGRAM_WOW_HINT, TELEGRAM_CAPTION_DISCLOSURE)
+    footer = "🕒 %s KST 확인\n%s\n%s" % (stamp, TELEGRAM_WOW_HINT, telegram_disclosure_for(deal))
     tail = footer
     if url.startswith("http"):
         tail = "👇 쿠팡에서 바로 보기\n%s\n%s" % (html.escape(url), footer)

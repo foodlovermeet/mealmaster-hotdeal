@@ -14,16 +14,18 @@
 ├── index.html                       # 페이지 마크업 (B안 · 2열 핫딜 앱 스타일)
 ├── mealmaster-app.html              # 식단선생 월간 식단표 앱 HTML 보존본 (2026-12-31 업로드분)
 ├── style.css                        # 코랄·오렌지 커머스 UI 스타일
-├── app.js                           # deals.json 로드 · 필터/정렬/검색 · 모달 · 탭바
+├── app.js                           # deals.json · gmarket_deals.json 로드 · 필터/정렬/검색 · 모달 · 탭바
 ├── manifest.json                    # PWA 매니페스트
-├── sw.js                            # 서비스 워커 (오프라인 셸 + deals.json 최신 우선)
+├── sw.js                            # 서비스 워커 (오프라인 셸 + deals.json·gmarket_deals.json 최신 우선)
 ├── icons/                           # PWA 아이콘 (192·512·maskable·apple-touch)
-├── data/deals.json                  # 핫딜 데이터 (mode: sample → live)
+├── data/deals.json                  # 쿠팡 핫딜 데이터 (mode: sample → live, 30분 자동 갱신)
+├── data/gmarket_deals.json          # G마켓 수동 엄선 특가 (v34 · 쿠팡 자동 갱신과 분리)
 ├── data/price_history.json          # 상품별 30일 가격 추적 기록 (하루 1개 최저가 포인트)
 ├── data/config.json                 # 알림 채널·추천상품 링크 설정 (텔레그램·뮤즈)
 ├── data/sent_telegram.json          # 텔레그램 알림 발송 기록 (TELEGRAM_* 설정 시 자동 생성)
 ├── scripts/fetch_coupang_deals.py   # 쿠팡파트너스 OpenAPI 수집 스크립트 (표준 라이브러리만)
 ├── tests/test_fetch_coupang_deals.py # fetch 스크립트 단위 테스트 (mock 응답)
+├── tests/test_gmarket_integration.py # G마켓 연동(v34) 테스트 (데이터 스키마·분리·sw/앱 확인)
 ├── .github/workflows/update-deals.yml  # 30분마다 자동 갱신 워크플로
 └── .nojekyll                        # GitHub Pages Jekyll 처리 비활성화
 ```
@@ -79,6 +81,68 @@
 - **웹(`app.js`)**: 딜 카드·히어로 줄에 `📉 30일 최저가` 미니 배지, `priceDropPct` 가 있으면 `-N%` 배지 + `prevPrice` 취소선 원가를 표시합니다. 기록이 없는 딜은 기존과 똑같이 표시됩니다(가짜 할인 없음).
 - **텔레그램 캡션**: `isLowest30d` 면 첫 줄에 `📉 <b>30일 최저가!</b>`(할인율이 있으면 `(-N%)`), 아니면 `priceDropPct` 가 있을 때 `📉 <b>이전가 대비 -N% 하락!</b>`, 가격 줄에 `prevPrice` 취소선`<s>원가</s>`이 붙습니다.
 
+## G마켓 수동 엄선 특가 (`data/gmarket_deals.json`, v34)
+
+쿠팡 30분 자동 갱신(`data/deals.json` · `scripts/fetch_coupang_deals.py`)과 **완전히 분리된** 파일입니다. 수집 스크립트와 워크플로는 `data/deals.json` · `data/price_history.json` 만 쓰고 커밋하므로 `data/gmarket_deals.json` 은 자동으로 덮어쓰이지 않습니다. 식단선생이 직접 고른 G마켓 특가를 이 파일의 `deals` 배열에 추가하면 페이지에 쿠팡 딜과 함께 바로 섞여 보입니다.
+
+```json
+{
+  "updatedAt": "2027-01-01T09:30:00+09:00",
+  "deals": [
+    {
+      "id": "gm-pepsi-zero-lime-210x30-355x24",
+      "mall": "gmarket",
+      "title": "펩시 제로라임 210mlx30캔 + 355ml 24캔",
+      "price": 20900,
+      "originalPrice": 33000,
+      "discountRate": 37,
+      "imageUrl": "https://.../image.jpg",
+      "affiliateUrl": "https://link.gmarket.co.kr/...",
+      "category": "생수·음료",
+      "badge": "쿠폰가",
+      "isStarDelivery": true,
+      "isFreeShipping": true,
+      "onlineLowest": true,
+      "flashSale": false,
+      "expiresAt": "2027-01-01T23:59:59+09:00",
+      "unitPriceText": "1캔당 498원",
+      "rating": 4.8,
+      "reviewCount": 1234,
+      "createdAt": "2027-01-01T09:00:00+09:00"
+    }
+  ]
+}
+```
+
+| 필드 | 필수 | 설명 |
+| --- | --- | --- |
+| `id` | ✔ | 고유 ID (찜하기·중복 제거 키) |
+| `mall` | ✔ | `"gmarket"` (파일 경로상 `gmarket_deals.json` 항목은 자동으로 gmarket 처리) |
+| `title` | ✔ | 상품명 |
+| `price` | ✔ | 특가(원) |
+| `originalPrice` | – | 정가(원). `price` 보다 크면 취소선·할인율 표시 |
+| `discountRate` | – | 할인율(%). 없으면 `originalPrice` 로부터 계산 |
+| `imageUrl` | – | 상품 이미지 URL |
+| `affiliateUrl` | ✔ | G마켓 제휴 링크 (새 탭으로 열림) |
+| `category` | ✔ | 기존 8개 품목 카테고리 중 하나: `육류·닭` `수산물` `밀키트·간편식` `라면·간식` `생수·음료` `주방가전` `생활가전` `생활잡화` (그 밖의 값은 `기타` 로 처리) |
+| `badge` | – | 가격 옆 미니 알약 문구 (예: `"쿠폰가"`) |
+| `isStarDelivery` | – | `true` 면 `스타배송` 알약 표시 |
+| `isFreeShipping` | – | 무료배송 여부(불리언, 저장용) |
+| `onlineLowest` | – | `true` 면 빨간 `온라인 최저가` 배지 + 홈 맨 위 `G마켓 초특가` 섹션·히어로 우선 |
+| `flashSale` | – | `true` 면 파란 `플래시세일` 배지 + 홈 맨 위 `G마켓 초특가` 섹션·히어로 우선 |
+| `expiresAt` | – | 마감 시각 ISO 8601 (`+09:00`) 또는 `null`. 남은 시간 배지(`곧 마감` / `N분 남음` / `N시간 남음` / `N일 남음`) 표시, 지난 딜은 목록·개수·히어로·카테고리 모달에서 자동 숨김(30초마다 재검사) |
+| `unitPriceText` | – | 수동 단가 문구 (예: `"1캔당 498원"`). 있으면 자동 단가 계산보다 우선 |
+| `rating` | – | 평점 (선택) |
+| `reviewCount` | – | 리뷰 수 (선택) |
+| `createdAt` | – | 등록 시각 ISO 8601 (선택) |
+
+- 파일 루트는 `{ "updatedAt": "<ISO 8601>", "deals": [...] }` 형식이며, 빈 상태는 위 초기 파일처럼 `"deals": []` 입니다.
+- **G마켓 칩**: 상단 1줄 필터 칩 (`전체` 바로 뒤)과 하단 `카테고리` 모달의 `특가 · 배송` 그룹에 `G마켓` 항목이 동기화되며, 만료 전 G마켓 딜이 0개면 자동으로 숨겨집니다.
+- **카드/히어로 배지**: 초록 `G마켓` 배지 · `온라인 최저가`(빨강) · `플래시세일`(파랑) · 마감까지 남은 시간(카드 배지 `⏰ 2시간 남음`, 히어로는 CTA 알약 `⏰ 2시간 남음 →`). G마켓 카드에는 쿠팡의 `와우가?`/`쿠폰가?` 대신 `badge`(예: `쿠폰가`) · `스타배송` 알약이 표시됩니다.
+- **단가**: `unitPriceText` 가 있으면 그 문구를, 없으면 `computeUnitPrice` 가 제목의 `210mlx30캔 + 355ml 24캔` 같은 혼합 구성을 용량 합산해 `100ml당`/`100g당`으로 계산합니다.
+- **서비스 워커**: `sw.js` 캐시 `mealmaster-hotdeal-v34` 부터 `data/gmarket_deals.json` 도 `deals.json` 처럼 네트워크 우선(실패 시 캐시 대체)으로 읽습니다.
+- **분리 보장**: `scripts/fetch_coupang_deals.py` 와 `.github/workflows/update-deals.yml` 은 `gmarket_deals.json` 을 쓰거나 `git add` 하지 않습니다.
+
 ## 알림 채널·링크 설정 (`data/config.json`)
 
 ```json
@@ -116,9 +180,10 @@
 
 - **새로 등장한 딜만**: 직전 `data/deals.json` 에 없던 ID 이면서 `data/sent_telegram.json` 에 기록되지 않은 딜만 후보로 삼습니다.
 - **한 번에 최대 5개**: 후보 중 **골드박스 → 로켓배송 → 높은 가격** 순으로 최대 5개만 발송합니다(도배 방지).
-- **메시지 형식**: HTML 캡션에 (30일 최저가·하락 시 첫 줄에 하락 배지) 제목·가격·쿠팡 링크, 맨 아래에 `🕒 HH:MM KST 확인` + `💡 와우·쿠폰 추가 할인 확인해 보세요!` + `※ 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요.` 세 줄, `쿠팡에서 보기` 버튼(inline keyboard). 이미지가 있으면 `sendPhoto`, 실패하거나 이미지가 없으면 `sendMessage` 로 대체합니다.
+- **메시지 형식**: HTML 캡션에 (30일 최저가·하락 시 첫 줄에 하락 배지) 제목·가격·쿠팡 링크, 맨 아래에 `🕒 HH:MM KST 확인` + `💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!` + `※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`(공정위·쿠팡파트너스 공식 권장 대가성 문구, `TELEGRAM_CAPTION_DISCLOSURE`) 세 줄, `쿠팡에서 보기` 버튼(inline keyboard). 이미지가 있으면 `sendPhoto`, 실패하거나 이미지가 없으면 `sendMessage` 로 대체합니다.
 - **야간 무음(v26)**: KST **22:00 ~ 07:59** 사이에는 모든 텔레그램 payload 에 `disable_notification: true` 가 자동으로 붙어 알림 소리 없이 조용히 전송됩니다(`08:00 ~ 21:59` 는 `false` — 소리 켜기).
-- **아침 8시 `오늘의 특가 TOP 5` 묶음(v26)**: KST **08:00 ~ 10:59** 사이 아직 오늘 묶음이 안 나갔으면, 골드박스 딜 상위 5개(① 30일 최저가 ② 할인율·하락률 ③ 높은 가격 순)를 HTML 텍스트 1건(`sendMessage`, `disable_web_page_preview: true`)으로 묶어 보냅니다. 제목은 `☀️ [식단선생] 오늘의 특가 TOP 5`, 각 줄은 `1. 상품명 — <b>가격원</b> (링크)`, 하단은 `💡 와우·쿠폰 추가 할인 확인해 보세요!` + `🕒 HH:MM KST 기준 · 이 글의 링크로 구매하면 일정 수수료를 받을 수 있어요.` 입니다. 발송에 성공하면 `data/price_history.json` 의 `_meta.morningDigestDate` 에 오늘 KST 날짜(`YYYY-MM-DD`)를 기록해 **하루 1번만** 나가고, 실패하면 기록하지 않아 다음 실행(30분 뒤)에서 다시 시도합니다.
+- **아침 8시 `오늘의 특가 TOP 5` 묶음(v26)**: KST **08:00 ~ 10:59** 사이 아직 오늘 묶음이 안 나갔으면, 골드박스 딜 상위 5개(① 30일 최저가 ② 할인율·하락률 ③ 높은 가격 순)를 HTML 텍스트 1건(`sendMessage`, `disable_web_page_preview: true`)으로 묶어 보냅니다. 제목은 `☀️ [식단선생] 오늘의 특가 TOP 5`, 각 줄은 `1. 상품명 — <b>가격원</b> (링크)`, 하단은 `💡 와우할인과 쿠폰은 별도로 적용되어 파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!` + `🕒 HH:MM KST 기준` + `※ 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`(`TELEGRAM_DIGEST_FOOTER`) 입니다. 발송에 성공하면 `data/price_history.json` 의 `_meta.morningDigestDate` 에 오늘 KST 날짜(`YYYY-MM-DD`)를 기록해 **하루 1번만** 나가고, 실패하면 기록하지 않아 다음 실행(30분 뒤)에서 다시 시도합니다.
+- **G마켓 딜 텔레그램 대가성 문구(v34)**: 향후 G마켓 수동 엄선 특가를 텔레그램으로 보낼 때는 `telegram_disclosure_for(deal)` 헬퍼(또는 `GMARKET_CURATOR_DISCLOSURE` 상수)를 써서 `※ 이 게시물은 G마켓 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.` 를 캡션 맨 아래에 반드시 붙입니다. 1024자 캡션 트림에서도 제목·본문만 줄고 이 대가성 문구는 잘리지 않습니다.
 - **실패해도 안전**: 텔레그램 오류는 로그만 남기고 무시하므로 `data/deals.json` 갱신은 절대 실패하지 않습니다.
 - 참고: 워크플로 커밋 단계는 `data/deals.json` 만 커밋하므로 `data/sent_telegram.json` 은 CI 실행 사이에 유지되지 않습니다. 그래서 CI 중복 방지는 직전 `deals.json` 의 ID 비교가 기준이며, `sent_telegram.json` 은 로컬 실행에서 추가로 중복을 막습니다.
 - 채널 공개 링크(`https://t.me/...`)가 생기면 `data/config.json` 의 `telegramChannelUrl` 에 넣어주세요.
