@@ -220,9 +220,9 @@ class FetchCoupangDealsTest(unittest.TestCase):
             ])
         code, data, _ = self.run_main(goldbox, search, {"DEAL_KEYWORDS": ",".join(keywords)})
         self.assertEqual(code, 0)
-        self.assertEqual(data["count"], 60)
-        self.assertEqual(len(data["deals"]), 60)
-        self.assertEqual(len(set(d["id"] for d in data["deals"])), 60)
+        self.assertEqual(data["count"], 30)
+        self.assertEqual(len(data["deals"]), 30)
+        self.assertEqual(len(set(d["id"] for d in data["deals"])), 30)
         # 골드박스 5개 먼저
         self.assertEqual([d["id"] for d in data["deals"][:5]], ["G0", "G1", "G2", "G3", "G4"])
 
@@ -289,7 +289,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
         })
         self.assertEqual(code, 0)
         self.assertEqual(data["min_price"], 5000)   # 10000 이 무시됨
-        self.assertEqual(data["count"], 60)         # 30 이 무시됨 (기본 60)
+        self.assertEqual(data["count"], 30)         # 기본 30
         self.assertTrue(any(d["price"] == 5500 for d in data["deals"]))
 
     def test_new_env_overrides(self):
@@ -339,7 +339,7 @@ class FetchCoupangDealsTest(unittest.TestCase):
             ["닭가슴살", "밀키트", "간식", "라면", "생수", "에어프라이어", "텀블러", "가습기"],
         )
         self.assertEqual(self.mod.DEFAULT_MIN_PRICE, 5000)
-        self.assertEqual(self.mod.DEFAULT_MAX_DEALS, 60)
+        self.assertEqual(self.mod.DEFAULT_MAX_DEALS, 30)
 
     # ---- 키워드 검색 1시간(50분 간격) 분리 ----
     def now_utc(self):
