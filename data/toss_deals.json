@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T11:17:05+09:00",
+  "updatedAt": "2027-01-01T12:21:53+09:00",
   "landingLinks": [
     {
       "id": "flash",
@@ -47,13 +47,14 @@
       "affiliateUrl": "https://toss.shopping/_m/NoZnX0q1",
       "category": "라면·간식",
       "rating": 4.8,
-      "reviewCount": 20272,
+      "reviewCount": 20283,
       "flashSale": true,
       "lowest30d": true,
       "isNextDay": false,
+      "isTomorrowDelivery": false,
       "expiresAt": "2027-01-01T23:59:59+09:00",
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     },
     {
       "id": "toss-5bHX6Xtg",
@@ -64,13 +65,14 @@
       "affiliateUrl": "https://toss.shopping/_m/5bHX6Xtg",
       "category": "밀키트·간편식",
       "rating": 4.6,
-      "reviewCount": 12074,
+      "reviewCount": 12076,
       "flashSale": true,
       "lowest30d": false,
       "isNextDay": true,
+      "isTomorrowDelivery": true,
       "expiresAt": "2027-01-01T23:59:59+09:00",
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     },
     {
       "id": "toss-hUE3HAov",
@@ -85,9 +87,10 @@
       "flashSale": true,
       "lowest30d": false,
       "isNextDay": true,
+      "isTomorrowDelivery": true,
       "expiresAt": "2027-01-01T23:59:59+09:00",
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     },
     {
       "id": "toss-nYJA8hZ3",
@@ -98,13 +101,14 @@
       "affiliateUrl": "https://toss.shopping/_m/nYJA8hZ3",
       "category": "밀키트·간편식",
       "rating": 4.7,
-      "reviewCount": 4767,
+      "reviewCount": 4769,
       "flashSale": true,
       "lowest30d": true,
       "isNextDay": true,
+      "isTomorrowDelivery": true,
       "expiresAt": "2027-01-01T23:59:59+09:00",
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     },
     {
       "id": "toss-tcEf3Zdk",
@@ -115,13 +119,14 @@
       "affiliateUrl": "https://toss.shopping/_m/tcEf3Zdk",
       "category": "밀키트·간편식",
       "rating": 4.7,
-      "reviewCount": 1976,
+      "reviewCount": 1977,
       "flashSale": true,
       "lowest30d": false,
       "isNextDay": true,
+      "isTomorrowDelivery": true,
       "expiresAt": "2027-01-01T23:59:59+09:00",
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     },
     {
       "id": "toss-xWjbtmZ8",
@@ -132,13 +137,14 @@
       "affiliateUrl": "https://toss.shopping/_m/xWjbtmZ8",
       "category": "육류·닭",
       "rating": 4.4,
-      "reviewCount": 5748,
+      "reviewCount": 5749,
       "flashSale": true,
       "lowest30d": false,
       "isNextDay": true,
+      "isTomorrowDelivery": true,
       "expiresAt": "2027-01-01T23:59:59+09:00",
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     },
     {
       "id": "toss-Pk3jGvf",
@@ -153,9 +159,10 @@
       "flashSale": true,
       "lowest30d": false,
       "isNextDay": true,
+      "isTomorrowDelivery": true,
       "expiresAt": "2027-01-01T23:59:59+09:00",
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     },
     {
       "id": "toss-DAIbdvFh",
@@ -166,13 +173,14 @@
       "affiliateUrl": "https://toss.shopping/_m/DAIbdvFh",
       "category": "생활잡화",
       "rating": 4.7,
-      "reviewCount": 1721,
+      "reviewCount": 1722,
       "flashSale": true,
       "lowest30d": true,
       "isNextDay": true,
+      "isTomorrowDelivery": true,
       "expiresAt": "2027-01-01T23:59:59+09:00",
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     },
     {
       "id": "toss-dSNUvDK2",
@@ -183,13 +191,14 @@
       "affiliateUrl": "https://toss.shopping/_m/dSNUvDK2",
       "category": "수산물",
       "rating": 4.5,
-      "reviewCount": 935,
+      "reviewCount": 936,
       "flashSale": true,
       "lowest30d": false,
       "isNextDay": true,
+      "isTomorrowDelivery": true,
       "expiresAt": "2027-01-01T23:59:59+09:00",
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     },
     {
       "id": "toss-dEUPaGYs",
@@ -200,13 +209,14 @@
       "affiliateUrl": "https://toss.shopping/_m/dEUPaGYs",
       "category": "생수·음료",
       "rating": 4.8,
-      "reviewCount": 100762,
+      "reviewCount": 100774,
       "flashSale": false,
       "lowest30d": false,
       "isNextDay": false,
+      "isTomorrowDelivery": false,
       "expiresAt": null,
       "createdAt": "2027-01-01T11:17:05+09:00",
-      "updatedAt": "2027-01-01T11:17:05+09:00"
+      "updatedAt": "2027-01-01T12:21:53+09:00"
     }
   ]
 }
