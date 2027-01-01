@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T13:54:00+09:00",
+  "updatedAt": "2027-01-01T14:26:28+09:00",
   "landingLinks": [
     {
       "id": "flash",
@@ -38,6 +38,24 @@
     }
   ],
   "deals": [
+    {
+      "id": "toss-biBw78DB",
+      "mall": "toss",
+      "title": "베트남 Keo 그린망고, 2.5kg, 1개",
+      "price": null,
+      "imageUrl": "https://shopping.toss.im/live/temp/2026-12-20/d83cfed4-814c-4ecb-b256-05b56b27a16d.jpeg",
+      "affiliateUrl": "https://toss.shopping/_m/biBw78DB",
+      "category": "신선식품",
+      "rating": null,
+      "reviewCount": 312,
+      "flashSale": false,
+      "lowest30d": false,
+      "isNextDay": false,
+      "isTomorrowDelivery": false,
+      "expiresAt": null,
+      "createdAt": "2027-01-01T14:26:28+09:00",
+      "updatedAt": "2027-01-01T14:26:28+09:00"
+    },
     {
       "id": "toss-fjPTjJDc",
       "mall": "toss",
