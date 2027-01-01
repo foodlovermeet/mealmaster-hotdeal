@@ -1157,12 +1157,13 @@
   /* v37: 토스쇼핑 특가지면 바로가기 — 검색창 바로 위 슬림 1줄 바
      히어로 행과 같은 높이(52/62/48px)·모서리(14/16/12px)·상하 패딩(5/6/4px)에
      항목별 포인트 컬러 + 짧은 라벨 + 초소형 서브 텍스트 */
+  /* v39: 토스쇼핑 특가지면 바로가기 — 토스 상품 카드(.badge-mall.is-toss)와 같은 파란 '토스' 배지 통일 */
   var TOSS_LAND_META = {
-    flash:  { icon: '⚡', label: '선착순특가', sub: '토스 · 매일 00시', tone: 'is-flash' },
-    lowest: { icon: '💰', label: '최저가보상', sub: '토스 · 10배 보상', tone: 'is-lowest' },
-    oasis:  { icon: '🌙', label: '오아시스', sub: '토스 · 새벽배송', tone: 'is-oasis' },
-    beauty: { icon: '✨', label: '뷰티', sub: '토스 · 특가', tone: 'is-beauty' },
-    home:   { icon: '🛍️', label: '쇼핑홈', sub: '토스 · 전체', tone: 'is-home' }
+    flash:  { icon: '⚡', label: '선착순특가', sub: '매일 00시', tone: 'is-flash' },
+    lowest: { icon: '💰', label: '최저가보상', sub: '10배 보상', tone: 'is-lowest' },
+    oasis:  { icon: '🌙', label: '오아시스', sub: '새벽배송', tone: 'is-oasis' },
+    beauty: { icon: '✨', label: '뷰티', sub: '특가', tone: 'is-beauty' },
+    home:   { icon: '🛍️', label: '쇼핑홈', sub: '전체', tone: 'is-home' }
   };
 
   function tossLandMeta(link) {
@@ -1188,12 +1189,15 @@
     links.forEach(function (link) {
       var meta = tossLandMeta(link);
       var label = meta.label || link.title;
-      var aria = label + (meta.sub ? ' · ' + meta.sub : '');
+      var aria = '토스 ' + label + (meta.sub ? ' · ' + meta.sub : '');
       html += '<a class="toss-land-chip ' + meta.tone + '" href="' + esc(safeUrl(link.url)) + '" target="_blank" rel="noopener noreferrer sponsored" aria-label="' + esc(aria) + '">' +
         '<span class="toss-land-ico" aria-hidden="true">' + esc(meta.icon) + '</span>' +
         '<span class="toss-land-text">' +
           '<span class="toss-land-name">' + esc(label) + '</span>' +
-          (meta.sub ? '<span class="toss-land-sub">' + esc(meta.sub) + '</span>' : '') +
+          '<span class="toss-land-sub-row">' +
+            '<span class="toss-land-pill">토스</span>' +
+            (meta.sub ? '<span class="toss-land-sub">' + esc(meta.sub) + '</span>' : '') +
+          '</span>' +
         '</span>' +
         '<span class="toss-land-go" aria-hidden="true">›</span>' +
       '</a>';
@@ -1760,7 +1764,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v38',
+      version: 'v39',
       computeUnitPrice: computeUnitPrice,
       formatClockKst: formatClockKst,
       formatRemaining: formatRemaining,

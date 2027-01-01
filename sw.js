@@ -1,6 +1,6 @@
 /* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·gmarket_deals.json·toss_deals.json·config.json 네트워크 우선) */
-/* v38: 토스쇼핑 특가지면 바로가기 — 5종 배너 서브 텍스트에 '토스' 표기 추가 (셸 캐시 갱신) */
-var CACHE_NAME = 'mealmaster-hotdeal-v38';
+/* v39: 토스쇼핑 지면 배너에 상품 카드(.badge-mall.is-toss)와 같은 파란 '토스' 알약 배지 추가 */
+var CACHE_NAME = 'mealmaster-hotdeal-v39';
 var SHELL_ASSETS = [
   './',
   './index.html',
