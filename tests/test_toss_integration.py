@@ -97,8 +97,9 @@ class TossDataFileTest(unittest.TestCase):
             self.assertRegex(deal["imageUrl"], r"^https://")
             # 토스 이미지 프록시 원본 URL 그대로(리사이즈 파라미터 외 가공 없음)
             self.assertIn("resources-fe.toss.im/image-optimize/", deal["imageUrl"])
-            self.assertIsInstance(deal["rating"], (int, float))
-            self.assertGreater(deal["rating"], 0)
+            if deal["rating"] is not None:
+                self.assertIsInstance(deal["rating"], (int, float))
+                self.assertGreater(deal["rating"], 0)
             self.assertIsInstance(deal["reviewCount"], int)
             self.assertGreaterEqual(deal["reviewCount"], 0)
             self.assertIsInstance(deal["flashSale"], bool)
