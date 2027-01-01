@@ -1727,3 +1727,414 @@ a.modal-btn { text-decoration: none; }
 .deal-card.is-toss .deal-media { background: #ffffff; }
 .deal-card.is-toss .deal-media img { object-fit: contain; }
 .deal-card.is-toss:hover .deal-media img { transform: none; }
+
+/* ==========================================================================
+   v43: 인기 검색어 칩 · 🔥 지금 인기템 · 최근 본 상품 · PWA 설치 배너 · ↑ 맨 위로
+   ========================================================================== */
+
+/* ---------- v43: 인기 검색어 추천 칩 (검색창 바로 아래 슬림 가로 스크롤) ---------- */
+.popular-searches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 1px 1px 2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.popular-searches[hidden] { display: none; }
+.popular-searches::-webkit-scrollbar { display: none; }
+.pop-label {
+  flex: none;
+  padding-right: 2px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #b0714f;
+}
+.pop-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #ffe0cf;
+  border-radius: 999px;
+  background: #fff8f3;
+  color: #7a4a33;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  transition: all .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.pop-chip:hover { border-color: #ffc3ad; color: var(--coral-strong); }
+.pop-chip:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.pop-chip.is-active {
+  border-color: var(--coral);
+  background: linear-gradient(135deg, #ff7a1f, #ff4a2a);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(255, 90, 42, .25);
+}
+.pop-x { margin-left: 1px; font-size: 12px; font-weight: 800; line-height: 1; }
+
+/* ---------- v43: 🔥 지금 인기템 (기본 홈 · 가로 스크롤 TOP 6) ---------- */
+.popular-picks { margin-bottom: 14px; }
+.popular-picks[hidden] { display: none; }
+.pop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 2px;
+}
+.pop-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.pop-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--sub-light);
+}
+.pop-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.pop-row::-webkit-scrollbar { display: none; }
+.pop-card {
+  position: relative;
+  flex: 0 0 128px;
+  width: 128px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+  transition: transform .15s ease, box-shadow .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.pop-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(255, 90, 42, .16); }
+.pop-card:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.pop-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: linear-gradient(160deg, #fff6ef, #ffe7da);
+}
+.pop-ph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+}
+.pop-media img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pop-card.is-toss .pop-media img { object-fit: contain; background: #fff; }
+.pop-rank {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff7a1f, #ff4a2a);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  box-shadow: 0 2px 6px rgba(208, 42, 26, .3);
+}
+.pop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 8px 9px;
+  min-width: 0;
+}
+.pop-body .badge-mall {
+  position: static;
+  align-self: flex-start;
+  padding: 2px 5px 3px;
+  font-size: 8.5px;
+  line-height: 1;
+  box-shadow: none;
+}
+.pop-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 31px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.pop-price-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.pop-discount {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--price-red);
+}
+.pop-discount.is-drop { color: var(--drop); }
+.pop-price {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--ink);
+}
+.pop-price-toss {
+  display: inline-block;
+  padding: 3px 6px 4px;
+  border-radius: 8px;
+  background: #eaf1ff;
+  color: #1153bd;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+/* ---------- v43: 최근 본 상품 바 ---------- */
+.recent-bar {
+  margin: 0 0 12px;
+  padding: 9px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+.recent-bar[hidden] { display: none; }
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+.recent-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.recent-clear {
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid #f0ddd2;
+  border-radius: 999px;
+  background: #faf4ef;
+  color: #8a6b5d;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+.recent-clear:hover { border-color: #ffc3ad; color: var(--coral-strong); }
+.recent-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 1px 1px 2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.recent-row::-webkit-scrollbar { display: none; }
+.recent-item {
+  flex: 0 0 150px;
+  width: 150px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #f3e6dd;
+  border-radius: 10px;
+  background: #fffaf7;
+}
+.recent-item:hover { border-color: #ffc3ad; }
+.recent-thumb {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(160deg, #fff6ef, #ffe7da);
+}
+.recent-ph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+.recent-thumb img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.recent-info {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.recent-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.recent-price {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--coral-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- v43: PWA 홈 화면 추가 안내 배너 (얇은 1줄) ---------- */
+.install-banner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  padding: 7px 8px 7px 11px;
+  border: 1px solid #ffd5be;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff7f2, #fff1e8);
+  color: #8a4a2a;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.install-banner[hidden] { display: none; }
+.install-ico { flex: none; font-size: 14px; line-height: 1; }
+.install-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.install-text b { color: var(--coral-strong); font-weight: 800; }
+.install-add {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff7a1f, #ff4a2a);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(255, 90, 42, .24);
+}
+.install-add:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.install-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #b08a76;
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.install-close:hover { background: #ffe6db; color: var(--coral-strong); }
+
+/* ---------- v43: ↑ 맨 위로 플로팅 버튼 (400px 이상 스크롤 시 표시) ---------- */
+.back-to-top {
+  position: fixed;
+  right: max(14px, calc((100vw - 760px) / 2 + 14px));
+  bottom: calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom, 0px));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid #ffd5be;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .96);
+  color: var(--coral-strong);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  box-shadow: 0 4px 14px rgba(120, 45, 15, .18);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity .18s ease, transform .18s ease, visibility .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.back-to-top.is-show { opacity: 1; visibility: visible; transform: translateY(0); }
+.back-to-top:hover { border-color: var(--coral); }
+.back-to-top:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+
+@media (max-width: 380px) {
+  .pop-card { flex-basis: 118px; width: 118px; }
+  .pop-name { font-size: 11px; }
+  .recent-item { flex-basis: 140px; width: 140px; }
+  .install-text { font-size: 11px; }
+  .back-to-top { height: 34px; padding: 0 11px; font-size: 11px; }
+}

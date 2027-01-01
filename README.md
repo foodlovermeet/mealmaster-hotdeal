@@ -1,11 +1,11 @@
 # 🔥 식단선생 핫딜 (`mealmaster-hotdeal`)
 
-쿠팡파트너스 **골드박스 + 키워드 검색** 핫딜을 GitHub Actions로 자동 수집·갱신해서 GitHub Pages로 보여 주는 정적 핫딜 페이지입니다.
+쿠팡·G마켓·토스 **3사 실시간 특가**를 한곳에서 보여 주는 정적 핫딜 페이지입니다. 쿠팡파트너스 **골드박스 + 키워드 검색** 핫딜은 GitHub Actions로 30분마다 자동 수집·갱신하고, 식단선생이 직접 고른 G마켓 엄선 특가와 토스쇼핑 쉐어링크 특가를 함께 모아 GitHub Pages로 제공합니다.
 
 - 라이브 페이지: https://foodlovermeet.github.io/mealmaster-hotdeal/
 - 저장소: https://github.com/foodlovermeet/mealmaster-hotdeal
 
-> 이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+> 이 페이지는 쿠팡 파트너스 · G마켓 큐레이터 · 토스쇼핑 쉐어링크 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
 
 ## 저장소 구조
 

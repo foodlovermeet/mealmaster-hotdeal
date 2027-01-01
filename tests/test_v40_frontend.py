@@ -30,10 +30,10 @@ class V40FrontendTest(unittest.TestCase):
         cls.sw = read(SW_JS)
 
     # ---- 캐시 버전 ----
-    def test_service_worker_cache_v42(self):
-        self.assertIn("var CACHE_NAME = 'mealmaster-hotdeal-v42';", self.sw)
+    def test_service_worker_cache_v43(self):
+        self.assertIn("var CACHE_NAME = 'mealmaster-hotdeal-v43';", self.sw)
         self.assertNotIn("mealmaster-hotdeal-v40", self.sw)
-        self.assertIn("v42", self.sw)
+        self.assertIn("v43", self.sw)
 
     # ---- 찜(북마크) ----
     def test_fav_storage_keys_and_toggle(self):
@@ -135,8 +135,9 @@ class V40FrontendTest(unittest.TestCase):
                       ".quick-clear", "overflow-x: auto;", ".quick-row::-webkit-scrollbar"):
             self.assertIn(token, self.css, token)
 
-    def test_app_version_marker_v42(self):
-        self.assertIn("version: 'v42'", self.app)
+    def test_app_version_marker_v43(self):
+        self.assertIn("version: 'v43'", self.app)
+        self.assertNotIn("version: 'v42'", self.app)
         self.assertNotIn("version: 'v40'", self.app)
 
     def test_app_and_sw_parse_with_esprima(self):

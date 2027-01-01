@@ -153,11 +153,11 @@ class TossIsolationTest(unittest.TestCase):
 
 
 class TossServiceWorkerTest(unittest.TestCase):
-    def test_cache_version_is_v42(self):
+    def test_cache_version_is_v43(self):
         sw = read(SW_JS_PATH)
-        self.assertIn("mealmaster-hotdeal-v42", sw)
+        self.assertIn("mealmaster-hotdeal-v43", sw)
         self.assertNotIn("mealmaster-hotdeal-v40", sw)
-        self.assertIn("v42", sw)
+        self.assertIn("v43", sw)
 
     def test_toss_feed_is_network_first(self):
         sw = read(SW_JS_PATH)
@@ -256,7 +256,7 @@ class TossAppJsTest(unittest.TestCase):
         self.assertIn("HERO_TIERS", self.src)
         self.assertIn("mealmaster_hotdeal_likes", self.src)
         self.assertIn("mealmaster_hotdeal_favs_v1", self.src)
-        self.assertIn("version: 'v42'", self.src)
+        self.assertIn("version: 'v43'", self.src)
 
     def test_sort_handles_null_price(self):
         self.assertIn("return ((a.price || Infinity) - (b.price || Infinity)) || (a.order - b.order);", self.src)
@@ -270,7 +270,8 @@ class TossHtmlCssTest(unittest.TestCase):
         self.assertIn("토스쇼핑 쉐어링크 페이지에서 제공하는 정보", html)
         # 기존 요청 사항 유지
         self.assertIn("인플루언서 초특가딜", html)
-        self.assertIn("와우할인과 쿠폰은 별도로 적용되어", html)
+        self.assertIn("쿠폰·멤버십 할인은 각 쇼핑몰 결제 시", html)
+        self.assertNotIn("와우할인과 쿠폰은 별도로 적용되어", html)
 
     def test_toss_landing_container_exists(self):
         html = read(INDEX_PATH)

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>식단선생 핫딜 · 오늘의 쿠팡 초특가</title>
-  <meta name="description" content="매일 30분마다 갱신되는 쿠팡 골드박스 핫딜과 식단선생이 직접 고른 G마켓 엄선 특가, 토스쇼핑 쉐어링크 특가. 5천 원 이상 식품·주방가전·생활가전만 골라 모았습니다.">
+  <title>식단선생 핫딜 · 쿠팡·G마켓·토스 실시간 특가</title>
+  <meta name="description" content="쿠팡 골드박스 핫딜, 식단선생이 직접 고른 G마켓 엄선 특가, 토스쇼핑 쉐어링크 특가를 한곳에서. 쿠팡·G마켓·토스 실시간 특가를 매일 30분마다 갱신해 모았습니다.">
   <meta name="theme-color" content="#ff5a2a">
   <meta name="color-scheme" content="light">
   <link rel="manifest" href="manifest.json">
@@ -17,8 +17,19 @@
   <meta name="apple-mobile-web-app-title" content="식단선생 핫딜">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="식단선생 핫딜">
-  <meta property="og:title" content="식단선생 핫딜 · 오늘의 쿠팡 초특가">
-  <meta property="og:description" content="매일 30분마다 갱신되는 쿠팡 골드박스 핫딜. 5천 원 이상 식품·주방가전·생활가전만 골라 모았습니다.">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="식단선생 핫딜 · 쿠팡·G마켓·토스 실시간 특가">
+  <meta property="og:description" content="쿠팡 골드박스 핫딜, 식단선생이 직접 고른 G마켓 엄선 특가, 토스쇼핑 쉐어링크 특가를 한곳에서. 쿠팡·G마켓·토스 실시간 특가를 매일 30분마다 갱신해 모았습니다.">
+  <meta property="og:url" content="https://foodlovermeet.github.io/mealmaster-hotdeal/">
+  <meta property="og:image" content="https://foodlovermeet.github.io/mealmaster-hotdeal/assets/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="식단선생 핫딜 · 쿠팡 · G마켓 · 토스 실시간 특가">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="식단선생 핫딜 · 쿠팡·G마켓·토스 실시간 특가">
+  <meta name="twitter:description" content="쿠팡 골드박스 핫딜, 식단선생이 직접 고른 G마켓 엄선 특가, 토스쇼핑 쉐어링크 특가를 한곳에서.">
+  <meta name="twitter:image" content="https://foodlovermeet.github.io/mealmaster-hotdeal/assets/og-image.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -55,7 +66,16 @@
         <span>지금은 <strong>예시(샘플) 데이터</strong>예요. 쿠팡파트너스 API가 연결되면 실제 핫딜이 자동으로 채워집니다.</span>
       </div>
 
+      <div class="install-banner" id="installBanner" hidden>
+        <span class="install-ico" aria-hidden="true">📲</span>
+        <span class="install-text">홈 화면에 추가하고 <b>앱처럼</b> 열기</span>
+        <button class="install-add" id="installBannerBtn" type="button">앱처럼 추가</button>
+        <button class="install-close" id="installBannerClose" type="button" aria-label="앱 추가 안내 닫기">×</button>
+      </div>
+
       <section class="hero-section" id="heroSection" aria-label="오늘의 초특가" hidden></section>
+
+      <section class="popular-picks" id="popularPicks" aria-label="지금 인기템" hidden></section>
 
       <div class="controls">
         <section class="toss-landing" id="tossLanding" hidden aria-label="토스쇼핑 특가지면 바로가기"></section>
@@ -67,6 +87,7 @@
           <input id="searchInput" type="search" placeholder="상품명 또는 번호로 검색해 보세요" autocomplete="off" enterkeyhint="search" aria-label="상품명 또는 번호로 검색">
           <button class="search-clear" id="searchClear" type="button" aria-label="검색어 지우기" hidden>×</button>
         </div>
+        <div class="popular-searches" id="popularSearches" role="group" aria-label="인기 검색어" hidden></div>
         <div class="quick-filters" id="quickFilters" role="group" aria-label="빠른 필터">
           <div class="quick-row">
             <button class="quick-chip" type="button" data-quick="lowest" aria-pressed="false">📉 30일 최저가</button>
@@ -82,6 +103,8 @@
         </div>
       </div>
 
+      <section class="recent-bar" id="recentBar" hidden aria-label="최근 본 상품"></section>
+
       <div class="list-toolbar" id="listToolbar" hidden>
         <div class="sort-bar" id="sortBar" role="group" aria-label="정렬">
           <button class="sort-chip is-active" type="button" data-sort="latest" aria-pressed="true">최신순</button>
@@ -92,7 +115,7 @@
       </div>
       <div style="display:flex;align-items:center;gap:6px;margin:-2px 0 10px;padding:7px 11px;border-radius:10px;background:#fff4ed;border:1px solid #ffd5be;color:#c2410c;font-size:12px;font-weight:700;line-height:1.35;">
         <span aria-hidden="true">🔥</span>
-        <span>와우할인과 쿠폰은 별도로 적용되어 <b>파격적인 가격이 적용될 수 있으니 꼭 확인해 보세요!</b></span>
+        <span>쿠폰·멤버십 할인은 각 쇼핑몰 결제 시 <b>별도 적용될 수 있으니 최종가를 꼭 확인해 보세요!</b></span>
       </div>
 
       <section class="sections" id="sections" aria-live="polite"></section>
@@ -125,7 +148,7 @@
         <p class="footer-meta">식단선생 핫딜 · 쿠팡 골드박스 30분 자동 갱신 · G마켓 엄선 특가 · 토스쇼핑 특가</p>
         <p class="footer-meta">※ G마켓 특가는 식단선생이 직접 골라 올린 엄선 핫딜이며, 가격·배송 조건은 G마켓에서 확인해 주세요.</p>
         <p class="footer-meta">※ 토스쇼핑 특가는 토스쇼핑 쉐어링크 페이지에서 제공하는 정보이며, 실제 가격·재고는 토스 앱에서 확인해 주세요.</p>
-        <p class="footer-meta">※ 실제 가격은 쿠팡 앱에서 와우·쿠폰 추가 할인이 적용될 수 있어요.</p>
+        <p class="footer-meta">※ 실제 가격은 쿠팡·G마켓·토스 앱에서 쿠폰·멤버십 추가 할인이 적용될 수 있어요.</p>
         <p class="footer-disclosure">이 페이지는 쿠팡 파트너스 · G마켓 큐레이터 · 토스쇼핑 쉐어링크 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
       </footer>
     </main>
@@ -169,6 +192,8 @@
       <div class="modal-body" id="modalBody"></div>
     </div>
   </div>
+
+  <button class="back-to-top" id="backToTop" type="button" aria-label="맨 위로">↑ 맨 위로</button>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
