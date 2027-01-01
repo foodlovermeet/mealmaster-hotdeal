@@ -2645,7 +2645,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v43',
+      version: 'v44',
       computeUnitPrice: computeUnitPrice,
       computeUnitPriceLabel: computeUnitPriceLabel,
       formatClockKst: formatClockKst,

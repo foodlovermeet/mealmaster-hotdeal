@@ -4,7 +4,8 @@
 /* v41: KST 자정 마감 카운트다운 · 단위 단가 자동 표기 · ?q=/?mall=/?filter=/?src= 직링크 */
 /* v42: G마켓·토스 몰 카테고리 칩 브랜드 컬러 통일 (미니앱 동일 색감) */
 /* v43: og:image 공유 미리보기 · 3사 통합 메타/안내 문구 · 인기 검색어 칩 · 맨 위로 버튼 · 최근 본 상품 · PWA 설치 배너 */
-var CACHE_NAME = 'mealmaster-hotdeal-v43';
+/* v44: 콤팩트 카드(인기템 112px · 일반 132px · 버튼 28px) · 상단 배너 문구 복구 · 설치 배너 신호 조건 개선 */
+var CACHE_NAME = 'mealmaster-hotdeal-v44';
 var SHELL_ASSETS = [
   './',
   './index.html',
