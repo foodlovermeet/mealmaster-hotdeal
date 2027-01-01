@@ -640,8 +640,8 @@
   }
 
   function midnightCountdownHtml() {
-    return '<span class="midnight-chip">⏰ 오늘 특가 마감까지 <b data-midnight-countdown>' +
-      formatMidnightCountdown() + '</b> 남음</span>';
+    return '<span class="midnight-chip">⏰ <b data-midnight-countdown>' +
+      formatMidnightCountdown() + '</b></span>';
   }
 
   function updateMidnightCountdowns(now) {
@@ -2645,7 +2645,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v46',
+      version: 'v47',
       computeUnitPrice: computeUnitPrice,
       computeUnitPriceLabel: computeUnitPriceLabel,
       formatClockKst: formatClockKst,

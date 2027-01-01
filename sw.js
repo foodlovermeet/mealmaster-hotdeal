@@ -7,12 +7,13 @@
 /* v44: 콤팩트 카드(인기템 112px · 일반 132px · 버튼 28px) · 상단 배너 문구 복구 · 설치 배너 신호 조건 개선 */
 /* v45: 카드 세로 높이 확 축소(썸네일 84px/70px · '보러가기' 버튼 제거 · 내부 여백 압축) */
 /* v46: style.css/app.js 캐시버스팅(?v=46) 추가 및 섹션 제목 줄바꿈 방지 */
-var CACHE_NAME = 'mealmaster-hotdeal-v46';
+/* v47: 카운트다운 초압축(펼쳐보기 잘림 방지) · 공유/하트 미니화 · 카드 하단 빈 여백 제거 */
+var CACHE_NAME = 'mealmaster-hotdeal-v47';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=46',
-  './app.js?v=46',
+  './style.css?v=47',
+  './app.js?v=47',
   './manifest.json',
   './assets/mealmaster-avatar.jpg',
   './icons/icon-192.png',

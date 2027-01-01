@@ -145,8 +145,8 @@ class MidnightCountdownTest(unittest.TestCase):
 
     def test_countdown_rendering_contract_static(self):
         app = read(APP_JS)
-        self.assertIn("⏰ 오늘 특가 마감까지 ", app)
-        self.assertIn("</b> 남음</span>", app)
+        self.assertIn("⏰ ", app)
+        self.assertIn("</b></span>", app)
         self.assertIn("data-midnight-countdown", app)
         self.assertIn("function isMidnightDeadlineDeal(deal)", app)
         self.assertIn("if (isGoldbox(deal)) return true;", app)

@@ -794,7 +794,8 @@ img { display: block; max-width: 100%; }
 /* 가로 스크롤 리스트 */
 .deal-row {
   display: flex;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 8px;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 2px 2px 8px;
@@ -921,22 +922,22 @@ img { display: block; max-width: 100%; }
 /* v26: 찜하기 하트 버튼 — 이미지 우하단(좌상단 쿠팡 배지·우상단 배지 스택과 겹치지 않음) */
 .like-btn {
   position: absolute;
-  right: 7px;
-  bottom: 7px;
+  right: 4px;
+  bottom: 4px;
   z-index: 3;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 22px;
+  height: 22px;
   padding: 0 0 1px;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, .94);
+  background: rgba(255, 255, 255, .86);
   color: #a9a09a;
-  font-size: 15px;
+  font-size: 12px;
   line-height: 1;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, .16);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .14);
   transition: transform .12s ease, background .15s ease;
   -webkit-tap-highlight-color: transparent;
 }
@@ -948,20 +949,20 @@ img { display: block; max-width: 100%; }
 /* v40: 상품 공유(링크 복사) 버튼 — 이미지 좌하단, 하트(우하단)와 대칭되는 컴팩트 알약 */
 .share-btn {
   position: absolute;
-  left: 7px;
-  bottom: 7px;
+  left: 4px;
+  bottom: 4px;
   z-index: 3;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  height: 30px;
-  padding: 0 9px;
+  height: 22px;
+  padding: 0 6px;
   border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .94);
+  background: rgba(255, 255, 255, .86);
   color: #5a6068;
-  font-size: 10.5px;
+  font-size: 9px;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -1590,7 +1591,7 @@ a.modal-btn { text-decoration: none; }
 
 /* 카드: 평점·상품평 수 + '앱에서 특가 확인 →' 버튼 (가격을 지어내지 않음) */
 .deal-rating { margin: 0 0 2px; font-size: 10px; font-weight: 600; line-height: 1.2; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.deal-price-toss { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 5px; border-radius: 999px; background: #eef4ff; color: #1d4ed8; font-size: 12px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; white-space: nowrap; box-shadow: inset 0 0 0 1px #bfd2ff; }
+.deal-price-toss { display: none; }
 .deal-card.is-toss .deal-cta { color: #1d4ed8; }
 
 /* v37: 검색창 바로 위 — 토스쇼핑 특가지면 바로가기 (슬림 1줄 가로 스크롤)

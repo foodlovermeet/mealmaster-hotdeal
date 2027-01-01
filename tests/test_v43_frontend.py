@@ -106,11 +106,11 @@ class V43StaticContractTest(unittest.TestCase):
 
     # ---- 버전 ----
     def test_service_worker_cache_v43(self):
-        self.assertIn("var CACHE_NAME = 'mealmaster-hotdeal-v46';", self.sw)
+        self.assertIn("var CACHE_NAME = 'mealmaster-hotdeal-v47';", self.sw)
         self.assertNotIn("mealmaster-hotdeal-v42", self.sw)
 
     def test_app_version_marker_v43(self):
-        self.assertIn("version: 'v46'", self.app)
+        self.assertIn("version: 'v47'", self.app)
         self.assertNotIn("version: 'v42'", self.app)
 
     def test_app_and_sw_parse_with_esprima(self):
