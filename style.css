@@ -841,7 +841,8 @@ img { display: block; max-width: 100%; }
 
 .deal-media {
   position: relative;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: auto;
+  height: 84px;
   background: #fdf3ec;
   overflow: hidden;
 }
@@ -1000,29 +1001,29 @@ img { display: block; max-width: 100%; }
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 7px 8px 8px;
+  padding: 6px 7px 7px;
 }
 
 .deal-title {
-  margin: 0 0 4px;
-  font-size: 11.5px;
+  margin: 0 0 3px;
+  font-size: 11px;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.28;
   letter-spacing: -0.01em;
   color: #2a2d33;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 2.7em;
+  min-height: 0;
 }
 
 .deal-price-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px 5px;
-  margin-bottom: 8px;
+  gap: 2px 4px;
+  margin-bottom: 2px;
 }
 .deal-discount {
   display: inline-flex;
@@ -1039,13 +1040,13 @@ img { display: block; max-width: 100%; }
 }
 .deal-discount.is-drop { background: var(--drop); }
 .deal-price {
-  font-size: 16.5px;
+  font-size: 14px;
   font-weight: 900;
   letter-spacing: -0.02em;
   color: var(--price-red);
 }
 .deal-original {
-  font-size: 11.5px;
+  font-size: 10px;
   font-weight: 500;
   color: #9b918b;
   text-decoration: line-through;
@@ -1083,10 +1084,10 @@ img { display: block; max-width: 100%; }
 
 /* v26: 단가 보조 텍스트 (1개당 / 100g당 / 100ml당) */
 .deal-unit {
-  margin: -4px 0 8px;
-  font-size: 11px;
+  margin: 0;
+  font-size: 10px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--sub);
   white-space: nowrap;
@@ -1095,19 +1096,7 @@ img { display: block; max-width: 100%; }
 }
 
 .deal-cta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  height: 28px;
-  margin-top: auto;
-  border-radius: 8px;
-  background: var(--coral-soft);
-  color: var(--coral-strong);
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  transition: background .15s ease;
+  display: none;
 }
 .deal-link:hover .deal-cta { background: #ffe3d7; }
 
@@ -1598,7 +1587,7 @@ a.modal-btn { text-decoration: none; }
 .chip.is-toss.is-active .chip-count { color: #fff; opacity: .88; }
 
 /* 카드: 평점·상품평 수 + '앱에서 특가 확인 →' 버튼 (가격을 지어내지 않음) */
-.deal-rating { margin: -2px 0 6px; font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deal-rating { margin: 0 0 2px; font-size: 10px; font-weight: 600; line-height: 1.2; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deal-price-toss { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 5px; border-radius: 999px; background: #eef4ff; color: #1d4ed8; font-size: 12px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; white-space: nowrap; box-shadow: inset 0 0 0 1px #bfd2ff; }
 .deal-card.is-toss .deal-cta { color: #1d4ed8; }
 
@@ -1838,7 +1827,8 @@ a.modal-btn { text-decoration: none; }
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: auto;
+  height: 70px;
   overflow: hidden;
   background: linear-gradient(160deg, #fff6ef, #ffe7da);
 }
@@ -1879,8 +1869,8 @@ a.modal-btn { text-decoration: none; }
 .pop-body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 6px 7px 7px;
+  gap: 2px;
+  padding: 5px 6px 6px;
   min-width: 0;
 }
 .pop-body .badge-mall {
@@ -1896,10 +1886,10 @@ a.modal-btn { text-decoration: none; }
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 28px;
-  font-size: 11px;
+  min-height: 0;
+  font-size: 10.5px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.25;
   color: var(--ink);
 }
 .pop-price-row {
