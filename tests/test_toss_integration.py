@@ -276,6 +276,9 @@ class TossHtmlCssTest(unittest.TestCase):
                       ".toss-land-badge", ".toss-land-name"):
             self.assertIn(token, css, token)
         self.assertIn("#2b6bff", css)
+        # 토스 상품 이미지는 크롭·가공하지 않고 원본 그대로 contain 노출
+        self.assertIn(".deal-card.is-toss .deal-media img { object-fit: contain; }", css)
+        self.assertIn(".deal-card.is-toss:hover .deal-media img { transform: none; }", css)
         # 기존 배지 스타일 유지
         for token in (".badge-rocket", ".badge-fresh", ".badge-lowest", ".badge-mall.is-gmarket"):
             self.assertIn(token, css)

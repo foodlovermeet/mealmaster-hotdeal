@@ -1475,3 +1475,8 @@ a.modal-btn { text-decoration: none; }
   .toss-land-name { font-size: 11.5px; }
   .deal-price-toss { font-size: 11px; padding: 3px 8px 4px; }
 }
+
+/* v36: 토스쇼핑 상품 이미지는 크롭·합성·가공 금지 — 원본 그대로 contain 으로 노출 (확대 효과 없음) */
+.deal-card.is-toss .deal-media { background: #ffffff; }
+.deal-card.is-toss .deal-media img { object-fit: contain; }
+.deal-card.is-toss:hover .deal-media img { transform: none; }
