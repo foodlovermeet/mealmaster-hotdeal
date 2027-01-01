@@ -2,7 +2,8 @@
 /* v39: 토스쇼핑 지면 배너에 상품 카드(.badge-mall.is-toss)와 같은 파란 '토스' 알약 배지 추가 */
 /* v40: 상품 공유(링크 복사) · 찜(favs_v1) · 빠른 필터 칩 + G마켓 30일 최저가 배지 반영 */
 /* v41: KST 자정 마감 카운트다운 · 단위 단가 자동 표기 · ?q=/?mall=/?filter=/?src= 직링크 */
-var CACHE_NAME = 'mealmaster-hotdeal-v41';
+/* v42: G마켓·토스 몰 카테고리 칩 브랜드 컬러 통일 (미니앱 동일 색감) */
+var CACHE_NAME = 'mealmaster-hotdeal-v42';
 var SHELL_ASSETS = [
   './',
   './index.html',

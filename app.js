@@ -1296,7 +1296,8 @@
       return cat.match(d) && matchesQuery(d, q);
     }).length;
     var active = state.category === cat.label;
-    return '<button class="chip' + (active ? ' is-active' : '') + (cat.id === 'toss' ? ' is-toss' : '') + '" type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-cat="' + esc(cat.label) + '">' +
+    var mallCls = cat.id === 'toss' ? ' is-toss' : (cat.id === 'gmarket' ? ' is-gmarket' : '');
+    return '<button class="chip' + (active ? ' is-active' : '') + mallCls + '" type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-cat="' + esc(cat.label) + '">' +
       esc(cat.label) + '<span class="chip-count">' + count + '</span></button>';
   }
 
@@ -2277,7 +2278,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v41',
+      version: 'v42',
       computeUnitPrice: computeUnitPrice,
       computeUnitPriceLabel: computeUnitPriceLabel,
       formatClockKst: formatClockKst,
