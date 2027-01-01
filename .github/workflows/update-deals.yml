@@ -32,12 +32,12 @@ jobs:
 
       - name: Commit and push updated deals.json
         run: |
-          if git diff --quiet -- data/deals.json data/price_history.json; then
+          if git diff --quiet -- data/deals.json data/price_history.json data/gmarket_deals.json; then
             echo "No changes in data files"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/deals.json data/price_history.json
+          git add data/deals.json data/price_history.json data/gmarket_deals.json
           git commit -m "chore: update Coupang deals ($(date -u +'%Y-%m-%d %H:%M UTC'))"
           git push
