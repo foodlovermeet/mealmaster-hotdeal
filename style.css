@@ -750,6 +750,8 @@ img { display: block; max-width: 100%; }
   align-items: center;
   gap: 6px;
   margin: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.025em;

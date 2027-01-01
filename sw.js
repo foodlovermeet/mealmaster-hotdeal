@@ -6,12 +6,13 @@
 /* v43: og:image 공유 미리보기 · 3사 통합 메타/안내 문구 · 인기 검색어 칩 · 맨 위로 버튼 · 최근 본 상품 · PWA 설치 배너 */
 /* v44: 콤팩트 카드(인기템 112px · 일반 132px · 버튼 28px) · 상단 배너 문구 복구 · 설치 배너 신호 조건 개선 */
 /* v45: 카드 세로 높이 확 축소(썸네일 84px/70px · '보러가기' 버튼 제거 · 내부 여백 압축) */
-var CACHE_NAME = 'mealmaster-hotdeal-v45';
+/* v46: style.css/app.js 캐시버스팅(?v=46) 추가 및 섹션 제목 줄바꿈 방지 */
+var CACHE_NAME = 'mealmaster-hotdeal-v46';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css',
-  './app.js',
+  './style.css?v=46',
+  './app.js?v=46',
   './manifest.json',
   './assets/mealmaster-avatar.jpg',
   './icons/icon-192.png',
