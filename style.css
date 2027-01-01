@@ -227,12 +227,12 @@ img { display: block; max-width: 100%; }
 
 /* v41: KST 자정 마감 카운트다운 — 히어로/섹션 상단에 컴팩트 칩으로 표시 */
 .hero-midnight-row {
-  display: flex;
+  display: none;
   justify-content: flex-end;
   margin-bottom: 5px;
 }
 .midnight-chip {
-  display: none;
+  display: inline-flex;
   align-items: center;
   gap: 4px;
   flex: none;

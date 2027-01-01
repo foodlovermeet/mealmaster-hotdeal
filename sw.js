@@ -12,13 +12,13 @@
 /* v49: 카드 추가 슬림화(썸네일 70/60px · 제목 1줄) · beforeinstallprompt 즉시 버튼 노출 */
 /* v50: .pop-price-toss 하단 중복 규칙 display: none 수정 */
 /* v51: 우상단 .midnight-chip 시계 배지 숨김 */
-/* v52: 70px 썸네일 서브 배지 겹침 제거 (핵심 배지 1개만 노출) */
-var CACHE_NAME = 'mealmaster-hotdeal-v52';
+/* v53: 히어로 배너 위 시계만 숨기고 카테고리(.sec-head) 옆 시계 복구 */
+var CACHE_NAME = 'mealmaster-hotdeal-v53';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=52',
-  './app.js?v=52',
+  './style.css?v=53',
+  './app.js?v=53',
   './manifest.json',
   './assets/mealmaster-avatar.jpg',
   './icons/icon-192.png',
