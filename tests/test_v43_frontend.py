@@ -321,7 +321,9 @@ class V43LogicTest(unittest.TestCase):
         self.ctx.eval("localStorage.setItem('mm_install_dismissed_v1', String(%d))" % now)
         self.assertTrue(self.ctx.eval("window.__hotdeal.isInstallBannerDismissed(%d)" % (now + 6 * day)))
         self.assertFalse(self.ctx.eval("window.__hotdeal.isInstallBannerDismissed(%d)" % (now + 8 * day)))
-        # 데스크톱·프롬프트 없음 → 숨김, 모바일 UA → 표시
+        # 데스크톱·Android(프롬프트 없음) → 숨김, iOS UA → 안내 배너 표시
+        self.assertFalse(self.ctx.eval("window.__hotdeal.shouldShowInstallBanner(%d)" % (now + 8 * day)))
+        self.ctx.eval("navigator.userAgent = 'Mozilla/5.0 (Linux; Android 14; SM-S918N) Chrome/120.0 Mobile'")
         self.assertFalse(self.ctx.eval("window.__hotdeal.shouldShowInstallBanner(%d)" % (now + 8 * day)))
         self.ctx.eval("navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile'")
         self.assertTrue(self.ctx.eval("window.__hotdeal.shouldShowInstallBanner(%d)" % (now + 8 * day)))

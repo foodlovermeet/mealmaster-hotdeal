@@ -1357,9 +1357,9 @@
     return Boolean(window.navigator && window.navigator.standalone === true);
   }
 
-  function isMobileDevice() {
+  function isIosDevice() {
     var ua = (window.navigator && window.navigator.userAgent) || '';
-    return /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    return /iPhone|iPad|iPod/i.test(ua);
   }
 
   function isInstallBannerDismissed(now) {
@@ -1375,7 +1375,7 @@
   function shouldShowInstallBanner(now) {
     if (isStandaloneMode()) return false;
     if (isInstallBannerDismissed(now)) return false;
-    return Boolean(deferredInstallPrompt) || isMobileDevice();
+    return Boolean(deferredInstallPrompt) || isIosDevice();
   }
 
   function renderInstallBanner(now) {
