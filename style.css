@@ -1591,6 +1591,10 @@ a.modal-btn { text-decoration: none; }
 /* 카드: 평점·상품평 수 + '앱에서 특가 확인 →' 버튼 (가격을 지어내지 않음) */
 .deal-rating { margin: 0 0 2px; font-size: 10px; font-weight: 600; line-height: 1.2; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deal-price-toss, .pop-price-toss { display: none; }
+/* v52: 70px 썸네일 위 서브 배지 겹침 방지 — 첫 번째 핵심 배지 1개만 노출 */
+.deal-media .badge-stack > .badge:not(:first-child),
+.deal-media .badge-time,
+.deal-media .badge-nextday { display: none; }
 .deal-card.is-toss .deal-cta { color: #1d4ed8; }
 
 /* v37: 검색창 바로 위 — 토스쇼핑 특가지면 바로가기 (슬림 1줄 가로 스크롤)
