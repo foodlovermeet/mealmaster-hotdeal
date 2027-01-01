@@ -19,7 +19,7 @@
 ├── sw.js                            # 서비스 워커 (오프라인 셸 + deals.json·gmarket_deals.json·toss_deals.json 최신 우선)
 ├── icons/                           # PWA 아이콘 (192·512·maskable·apple-touch)
 ├── data/deals.json                  # 쿠팡 핫딜 데이터 (mode: sample → live, 30분 자동 갱신)
-├── data/gmarket_deals.json          # G마켓 수동 엄선 특가 (v34 · 쿠팡 자동 갱신과 분리)
+├── data/gmarket_deals.json          # G마켓 수동 엄선 특가 (v34 · v40부터 isLowest30d 자동 추적)
 ├── data/toss_deals.json             # 토스쇼핑 쉐어링크 특가 + 지면 링크 (v36 · 쿠팡 자동 갱신과 분리)
 ├── data/price_history.json          # 상품별 30일 가격 추적 기록 (하루 1개 최저가 포인트)
 ├── data/config.json                 # 알림 채널·추천상품 링크 설정 (텔레그램·뮤즈)
@@ -42,7 +42,7 @@
    - **키워드 검색** (`GET /v2/providers/affiliate_open_api/apis/openapi/v1/products/search?keyword=…&limit=10&subId=…`) — 기본 키워드 8개(닭가슴살·밀키트·간식·라면·생수·에어프라이어·텀블러·가습기)를 0.5초 간격으로 호출. 실패한 키워드(429·5xx·타임아웃 등)는 로그만 남기고 건너뛰며, 골드박스 결과는 유지됩니다. **키워드 검색은 직전 `deals.json` 의 `searchUpdatedAt`(UTC ISO) 기준 50분 이상 지났을 때만 호출**하고(없거나 `FORCE_SEARCH=1` 이면 실행), 그 사이 실행(30분 크론)에서는 호출을 건너뛰고 직전 `source == "search"` 딜을 그대로 재사용합니다. 그래서 골드박스는 매 실행(30분), 키워드 검색은 1시간에 최대 1회(키워드 8개 → 최대 8회)만 호출됩니다.
 3. **5,000원 이상** 상품만 골라 `식품` / `주방가전` / `생활가전` / `기타` 로 분류합니다. `productId` 중복은 골드박스 우선으로 제거하고, 골드박스를 먼저 담은 뒤 남은 슬롯을 키워드별로 골고루(round-robin, 로켓배송 우선) 채워 **최대 60개**까지 구성합니다. API가 돌려준 **본인 제휴 링크(`productUrl`)** 그대로 `data/deals.json` 에 기록합니다 (`mode: "live"`, `updated_at` KST ISO). 정가·할인율은 API가 실제로 줄 때만 쓰고 지어내지 않습니다.
 4. `scripts/fetch_coupang_deals.py` 는 실행할 때마다 `data/price_history.json` 에 상품별 오늘 관측가를 **하루 1개 최저가 포인트**로 기록하고(최근 30일만 보관, 60일 넘게 안 보인 상품 항목은 자동 삭제), 그 실제 기록만으로 딜의 `prevPrice` · `priceDropPct` · `isLowest30d` 를 계산해 넣습니다. 자세한 기준은 아래 **30일 가격 추적·하락 배지**를 보세요.
-5. `data/deals.json` 또는 `data/price_history.json` 이 바뀌면 워크플로가 `git add data/deals.json data/price_history.json` 으로 두 파일을 함께 `github-actions[bot]` 이름으로 자동 커밋·push → GitHub Pages에 바로 반영됩니다.
+5. `data/deals.json` · `data/price_history.json` · `data/gmarket_deals.json` 이 바뀌면 워크플로가 `git add data/deals.json data/price_history.json data/gmarket_deals.json` 으로 함께 `github-actions[bot]` 이름으로 자동 커밋·push → GitHub Pages에 바로 반영됩니다.
 6. **API 키가 아직 없으면** 스크립트가 `API keys not configured; keeping existing deals.json` 을 출력하고 **exit 0** 으로 끝납니다. 기존 `deals.json`(샘플)이 그대로 유지됩니다.
 
 ### 조정 가능한 환경변수
@@ -77,7 +77,7 @@
 ```
 
 - `_meta.morningDigestDate` — 아침 `오늘의 특가 TOP 5` 묶음을 보낸 KST 날짜(`YYYY-MM-DD`). 같은 날짜면 다시 보내지 않습니다.
-- 상품 ID별로 `lastPrice`(직전 관측가) · `lastSeen`(ISO-8601 UTC) · `points`(`[[YYYY-MM-DD, price], ...]`, 그날 최저가 1개)를 보관합니다.
+- 상품 ID별로 `lastPrice`(직전 관측가) · `lastSeen`(ISO-8601 UTC) · `points`(`[[YYYY-MM-DD, price], ...]`, 그날 최저가 1개)를 보관합니다. 쿠팡 상품은 원래 ID 그대로, G마켓 상품은 `gmarket:<id>` 네임스페이스 키로 같은 기준에 따라 추적하며 결과(`isLowest30d` 등)를 `data/gmarket_deals.json` 에 반영합니다.
 - 오늘 기준 **30일을 넘긴 포인트는 자동 정리**하고, **60일 넘게 관측되지 않은 상품 항목은 삭제**합니다(상품 1개 = 한 줄 JSON 으로 압축해 파일을 작게 유지).
 - 관측일이 2일 이상이거나 직전 `lastPrice` 와 현재가가 다를 때, `ref_price`(30일 최고가, 직전 `lastPrice` 포함)가 현재가보다 높으면 `drop_pct = round((ref_price - price) / ref_price * 100)` 를 계산합니다. **`drop_pct >= 3` 또는 차액 `>= 1,000원`** 일 때만 `prevPrice = ref_price` · `priceDropPct = drop_pct` 를 딜에 기록합니다.
 - 30일 내 관측 중 `max_price > price` 이고 `price <= min_price` 이면 `isLowest30d: true` (30일 최저가)입니다.
@@ -145,7 +145,7 @@
 - **카드/히어로 배지**: 초록 `G마켓` 배지 · `온라인 최저가`(빨강) · `플래시세일`(파랑) · 마감까지 남은 시간(카드 배지 `⏰ 2시간 남음`, 히어로는 CTA 알약 `⏰ 2시간 남음 →`). G마켓 카드에는 쿠팡의 `와우가?`/`쿠폰가?` 대신 `badge`(예: `쿠폰가`) · `스타배송` 알약이 표시됩니다.
 - **단가**: `unitPriceText` 가 있으면 그 문구를, 없으면 `computeUnitPrice` 가 제목의 `210mlx30캔 + 355ml 24캔` 같은 혼합 구성을 용량 합산해 `100ml당`/`100g당`으로 계산합니다.
 - **서비스 워커**: `sw.js` 캐시 `mealmaster-hotdeal-v36` 부터 `data/gmarket_deals.json` · `data/toss_deals.json` 도 `deals.json` 처럼 네트워크 우선(실패 시 캐시 대체)으로 읽습니다. (v37: 토스 지면 배너 리뉴얼로 셸 캐시 갱신)
-- **분리 보장**: `scripts/fetch_coupang_deals.py` 와 `.github/workflows/update-deals.yml` 은 `gmarket_deals.json` 을 쓰거나 `git add` 하지 않습니다.
+- **분리·추적 보장**: `scripts/fetch_coupang_deals.py` 는 v40부터 G마켓 딜도 `data/price_history.json` 에 `gmarket:<id>` 키로 하루 1개 최저가 포인트를 기록하고, 그 결과(`isLowest30d` · `prevPrice` · `priceDropPct`)만 `data/gmarket_deals.json` 각 항목에 반영합니다. 상품 항목·다른 필드는 그대로 보존하며, 토스 파일(`toss_deals.json`)은 읽기만 합니다.
 
 ## 토스쇼핑 쉐어링크 특가 (`data/toss_deals.json`, v36)
 

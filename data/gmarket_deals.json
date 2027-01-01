@@ -19,7 +19,8 @@
       "expiresAt": null,
       "rating": 4.6,
       "reviewCount": 11532,
-      "createdAt": "2027-01-01T10:45:25+09:00"
+      "createdAt": "2027-01-01T10:45:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2343900135",
@@ -40,7 +41,8 @@
       "unitPriceText": "1개당 5,480원",
       "rating": 4.6,
       "reviewCount": 8812,
-      "createdAt": "2027-01-01T10:45:25+09:00"
+      "createdAt": "2027-01-01T10:45:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4003749242",
@@ -60,7 +62,8 @@
       "expiresAt": null,
       "rating": 4.6,
       "reviewCount": 60,
-      "createdAt": "2027-01-01T10:45:25+09:00"
+      "createdAt": "2027-01-01T10:45:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-1867772238",
@@ -81,7 +84,8 @@
       "unitPriceText": "1병당 438원",
       "rating": 4.7,
       "reviewCount": 29745,
-      "createdAt": "2027-01-01T10:45:25+09:00"
+      "createdAt": "2027-01-01T10:45:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-3286929686",
@@ -102,7 +106,8 @@
       "unitPriceText": "1개당 1,668원",
       "rating": 4.7,
       "reviewCount": 46,
-      "createdAt": "2027-01-01T10:45:25+09:00"
+      "createdAt": "2027-01-01T10:45:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-1510637585",
@@ -123,7 +128,8 @@
       "unitPriceText": "1병당 443원",
       "rating": 4.8,
       "reviewCount": 118466,
-      "createdAt": "2027-01-01T10:45:25+09:00"
+      "createdAt": "2027-01-01T10:45:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4116476644",
@@ -144,7 +150,8 @@
       "unitPriceText": "100g당 1,840원",
       "rating": 4.6,
       "reviewCount": 964,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4639934746",
@@ -165,7 +172,8 @@
       "unitPriceText": "100g당 1,840원",
       "rating": 4.5,
       "reviewCount": 1877,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4803614726",
@@ -186,7 +194,8 @@
       "unitPriceText": "100g당 836원",
       "rating": 4.3,
       "reviewCount": 13413,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4192788897",
@@ -207,7 +216,8 @@
       "unitPriceText": "1팩당 1,425원",
       "rating": 4.6,
       "reviewCount": 627,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4471076722",
@@ -228,7 +238,8 @@
       "unitPriceText": "100g당 약 2,914원",
       "rating": 4.7,
       "reviewCount": 302,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-3460555665",
@@ -249,7 +260,8 @@
       "unitPriceText": "1팩당 2,247원",
       "rating": 4.6,
       "reviewCount": 308,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4309354781",
@@ -270,7 +282,8 @@
       "unitPriceText": "1팩당 2,155원",
       "rating": 4.5,
       "reviewCount": 94,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4357727247",
@@ -290,7 +303,8 @@
       "expiresAt": null,
       "rating": 4.0,
       "reviewCount": 131,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-3915272581",
@@ -311,7 +325,8 @@
       "unitPriceText": "100g당 1,830원",
       "rating": 4.7,
       "reviewCount": 133,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4492514952",
@@ -332,7 +347,8 @@
       "unitPriceText": "1팩당 3,916원",
       "rating": 4.6,
       "reviewCount": 29331,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2122330900",
@@ -353,7 +369,8 @@
       "unitPriceText": "1봉당 3,582원",
       "rating": 4.7,
       "reviewCount": 26041,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4253735416",
@@ -374,7 +391,8 @@
       "unitPriceText": "1팩당 5,148원",
       "rating": 4.5,
       "reviewCount": 4957,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4825334185",
@@ -395,7 +413,8 @@
       "unitPriceText": "1팩당 12,886원",
       "rating": 4.7,
       "reviewCount": 1262,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4182913403",
@@ -416,7 +435,8 @@
       "unitPriceText": "1팩당 4,733원",
       "rating": 4.5,
       "reviewCount": 57,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-3026079981",
@@ -434,7 +454,8 @@
       "unitPriceText": "1개당 1,225원",
       "rating": 4.6,
       "reviewCount": 254,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4456811881",
@@ -455,7 +476,8 @@
       "unitPriceText": "1개당 1,462원",
       "rating": 4.7,
       "reviewCount": 135,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-3273375315",
@@ -476,7 +498,8 @@
       "unitPriceText": "1개당 1,567원",
       "rating": 4.3,
       "reviewCount": 17,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-3440821014",
@@ -497,7 +520,8 @@
       "unitPriceText": "1개당 1,143원",
       "rating": 4.7,
       "reviewCount": 90,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2584905546",
@@ -518,7 +542,8 @@
       "unitPriceText": "1병당 162원",
       "rating": 4.8,
       "reviewCount": 75319,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-1367011062",
@@ -539,7 +564,8 @@
       "unitPriceText": "1병당 1,460원",
       "rating": 4.5,
       "reviewCount": 315,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4379174657",
@@ -560,7 +586,8 @@
       "unitPriceText": "1개당 446원",
       "rating": 4.8,
       "reviewCount": 17,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2481331662",
@@ -580,7 +607,8 @@
       "expiresAt": null,
       "rating": 4.6,
       "reviewCount": 16,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4316737636",
@@ -600,7 +628,8 @@
       "expiresAt": null,
       "rating": 4.7,
       "reviewCount": 39,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4630457039",
@@ -620,7 +649,8 @@
       "expiresAt": null,
       "rating": 4.9,
       "reviewCount": 58,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4711148598",
@@ -640,7 +670,8 @@
       "expiresAt": null,
       "rating": 4.3,
       "reviewCount": 17,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2742313454",
@@ -660,7 +691,8 @@
       "expiresAt": null,
       "rating": 4.7,
       "reviewCount": 1150,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2258197699",
@@ -680,7 +712,8 @@
       "expiresAt": null,
       "rating": 4.5,
       "reviewCount": 157,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2239835903",
@@ -700,7 +733,8 @@
       "expiresAt": null,
       "rating": 4.6,
       "reviewCount": 232,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2973309648",
@@ -720,7 +754,8 @@
       "expiresAt": null,
       "rating": 4.5,
       "reviewCount": 108,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2536395550",
@@ -740,7 +775,8 @@
       "expiresAt": null,
       "rating": 4.5,
       "reviewCount": 85,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-3722202270",
@@ -761,7 +797,8 @@
       "unitPriceText": "1개당 55.4원",
       "rating": 4.7,
       "reviewCount": 12028,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4143004602",
@@ -781,7 +818,8 @@
       "expiresAt": null,
       "rating": 4.7,
       "reviewCount": 390,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-2577245981",
@@ -801,7 +839,8 @@
       "expiresAt": null,
       "rating": 4.7,
       "reviewCount": 1043,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     },
     {
       "id": "gm-4577273337",
@@ -822,7 +861,8 @@
       "unitPriceText": "1개당 303원",
       "rating": 4.8,
       "reviewCount": 442,
-      "createdAt": "2027-01-01T14:53:25+09:00"
+      "createdAt": "2027-01-01T14:53:25+09:00",
+      "isLowest30d": false
     }
   ]
 }

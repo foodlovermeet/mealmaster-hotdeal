@@ -679,6 +679,75 @@ def apply_price_history(deals, history, now=None):
     return prune_price_history(products, now=now)
 
 
+# G마켓 딜은 쿠팡 상품 ID 와 겹치지 않게 price_history.json 에서 'gmarket:<id>' 키로 추적한다.
+GMARKET_HISTORY_PREFIX = "gmarket:"
+GMARKET_TRACK_FIELDS = ("prevPrice", "priceDropPct", "isLowest30d")
+
+
+def gmarket_history_key(deal_id):
+    """G마켓 딜 ID → price_history.json 추적 키."""
+    return GMARKET_HISTORY_PREFIX + str(deal_id or "").strip()
+
+
+def update_gmarket_price_history(gmarket_path=None, history_path=None, now=None):
+    """data/gmarket_deals.json 의 각 딜을 쿠팡과 같은 30일 가격 추적으로 기록한다.
+
+    - price_history.json 에 'gmarket:<id>' 키로 하루 1개 최저가 포인트를 저장한다.
+    - 판정 기준(2일 이상 관측 또는 가격 변동, 30일 최근 관측 대비 하락)과
+      isLowest30d · prevPrice · priceDropPct 계산은 쿠팡 apply_price_history 와 동일하다.
+    - 추적 결과를 gmarket_deals.json 각 딜의 isLowest30d(및 하락 필드)에 반영한다.
+      기존 40개 항목과 다른 필드는 그대로 보존한다.
+    - 반환: 추적한 G마켓 딜 수.
+    """
+    path = os.fspath(gmarket_path or GMARKET_DEALS_PATH)
+    history_path = os.fspath(history_path or PRICE_HISTORY_PATH)
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return 0
+    deals = data.get("deals") if isinstance(data, dict) else None
+    if not isinstance(deals, list):
+        return 0
+    raw_by_key = {}
+    tracked = []
+    for raw in deals:
+        if not isinstance(raw, dict):
+            continue
+        deal_id = str(raw.get("id") or "").strip()
+        price = to_int(raw.get("price"))
+        if not deal_id or price <= 0:
+            continue
+        key = gmarket_history_key(deal_id)
+        if key in raw_by_key:
+            continue
+        raw_by_key[key] = raw
+        tracked.append({"id": key, "price": price})
+    if not tracked:
+        return 0
+
+    history = load_price_history(history_path)
+    products = apply_price_history(tracked, history, now=now)
+    changed = False
+    for item in tracked:
+        raw = raw_by_key[item["id"]]
+        if raw.get("isLowest30d") is not bool(item.get("isLowest30d")):
+            changed = True
+        raw["isLowest30d"] = bool(item.get("isLowest30d"))
+        for field in ("prevPrice", "priceDropPct"):
+            if field in item:
+                if raw.get(field) != item[field]:
+                    changed = True
+                raw[field] = item[field]
+            elif field in raw:
+                raw.pop(field, None)
+                changed = True
+    if changed:
+        write_json_atomic(path, data)
+    save_price_history(products, path=history_path, now=now)
+    return len(tracked)
+
+
 def force_search_env():
     """FORCE_SEARCH=1(또는 true/yes/on) 이면 True."""
     raw = os.environ.get("FORCE_SEARCH", "").strip().lower()
@@ -1918,6 +1987,13 @@ def main():
                 % (len(history), PRICE_HISTORY_DAYS))
         except OSError as exc:
             log("Could not save price history: %s" % exc)
+
+    # G마켓 30일 최저가 추적 (gmarket:<id> 키 · gmarket_deals.json 에 isLowest30d 반영)
+    try:
+        gmarket_tracked = update_gmarket_price_history()
+        log("Updated gmarket price history (%d deals)" % gmarket_tracked)
+    except Exception as exc:  # noqa: BLE001
+        log("Gmarket price history skipped after error: %s" % exc)
 
     # 텔레그램 자동 알림 — 3사 합산 정예 상위 최대 3건 (실패해도 deals.json 갱신에는 영향 없음)
     try:

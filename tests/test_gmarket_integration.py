@@ -96,31 +96,28 @@ class GmarketDataFileTest(unittest.TestCase):
 
 
 class GmarketIsolationTest(unittest.TestCase):
-    def test_coupang_script_reads_gmarket_file_but_never_writes(self):
+    def test_coupang_script_tracks_gmarket_price_history_with_namespaced_keys(self):
         script = read(SCRIPT_PATH)
-        # v35: 쿠팡 수집 스크립트가 G마켓 딜 텔레그램 발송을 위해 gmarket_deals.json 을 '읽기만' 한다
-        self.assertIn("gmarket_deals", script.lower())
+        # v40: 쿠팡 수집 스크립트가 G마켓 딜의 30일 최저가를 추적한다
         self.assertIn('os.path.join(REPO_ROOT, "data", "gmarket_deals.json")', script)
-        self.assertIn('os.path.join(REPO_ROOT, "data", "deals.json")', script)
-        # gmarket_deals 경로를 쓰기/저장/교체하는 코드가 한 줄도 없어야 한다
+        self.assertIn("def update_gmarket_price_history", script)
+        self.assertIn('GMARKET_HISTORY_PREFIX = "gmarket:"', script)
+        # 토스 파일은 여전히 읽기 전용
         for line in script.splitlines():
-            if "gmarket_deals" in line.lower():
+            if "toss_deals" in line.lower():
                 for bad in ("write_json_atomic", "save_", "os.replace", ".tmp", '"w"', "'w'", "write("):
                     self.assertNotIn(bad, line.lower(), "%s: %r" % (bad, line))
-        # 쓰기 헬퍼들은 G마켓 경로를 받지 않는다
-        self.assertNotIn("open(GMARKET_DEALS_PATH, \"w\"", script)
-        self.assertNotIn("open(GMARKET_DEALS_PATH, 'w'", script)
 
-    def test_workflow_commits_only_coupang_files(self):
+    def test_workflow_commits_coupang_files_and_never_toss(self):
         workflow = read(WORKFLOW_PATH)
-        self.assertNotIn("gmarket", workflow.lower())
+        self.assertNotIn("toss", workflow.lower())
         add_lines = [line for line in workflow.splitlines() if "git add" in line]
         self.assertTrue(add_lines)
         for line in add_lines:
             self.assertIn("data/deals.json", line)
             self.assertIn("data/price_history.json", line)
 
-    def test_coupang_main_run_keeps_gmarket_file_untouched(self):
+    def test_coupang_main_run_updates_only_gmarket_tracking_flags(self):
         mod = load_module()
         import tempfile
         tmpdir = tempfile.mkdtemp(prefix="hotdeal-gm-test-")
@@ -173,7 +170,25 @@ class GmarketIsolationTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertTrue(os.path.exists(mod.DEALS_PATH))
-        self.assertEqual(read(temp_gmarket), before, "쿠팡 갱신이 gmarket_deals.json 을 건드렸습니다")
+        # G마켓 파일은 이제 30일 최저가 추적 필드만 추가되고, 기존 40개 항목·other 필드는 그대로 보존된다
+        before_data = json.loads(before)
+        after_data = json.loads(read(temp_gmarket))
+        self.assertEqual(after_data.get("updatedAt"), before_data.get("updatedAt"))
+        self.assertEqual(len(after_data["deals"]), len(before_data["deals"]))
+        tracking_fields = ("isLowest30d", "prevPrice", "priceDropPct")
+        for old_deal, new_deal in zip(before_data["deals"], after_data["deals"]):
+            stripped_old = {k: v for k, v in old_deal.items() if k not in tracking_fields}
+            stripped_new = {k: v for k, v in new_deal.items() if k not in tracking_fields}
+            self.assertEqual(stripped_new, stripped_old)
+            self.assertIsInstance(new_deal.get("isLowest30d"), bool)
+        self.assertEqual(len(after_data["deals"]), 40)
+        # price_history.json 에는 gmarket:<id> 키와 기존 쿠팡 키가 함께 저장된다
+        with open(mod.PRICE_HISTORY_PATH, "r", encoding="utf-8") as handle:
+            history = json.load(handle)
+        self.assertIn("gm-test-1", history["products"])
+        gmarket_keys = [k for k in history["products"] if k.startswith("gmarket:")]
+        self.assertEqual(len(gmarket_keys), 40)
+        self.assertIn("gmarket:" + before_data["deals"][0]["id"], history["products"])
 
 
 class GmarketServiceWorkerTest(unittest.TestCase):
