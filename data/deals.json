@@ -1,6 +1,6 @@
 {
   "mode": "live",
-  "updated_at": "2027-01-02T12:39:08+09:00",
+  "updated_at": "2027-01-02T13:00:34+09:00",
   "searchUpdatedAt": "2027-01-02T03:30:49+00:00",
   "source": "coupang_partners_goldbox+search",
   "sub_id": "mealmaster_hotdeal",
@@ -10,7 +10,7 @@
     {
       "id": "6925804149",
       "title": "코멧 홈 포근 플리스 똑딱이 담요",
-      "image": "https://img4c.coupangcdn.com/image/1025_amir_coupang_oct_80k/4ca7/332d1bf8237934e60d17b5ebf32a029bc8b0d12b94f65bec9ad7b66fb3e8.jpg",
+      "image": "https://img2a.coupangcdn.com/image/1025_amir_coupang_oct_80k/4ca7/332d1bf8237934e60d17b5ebf32a029bc8b0d12b94f65bec9ad7b66fb3e8.jpg",
       "price": 9990,
       "original_price": 9990,
       "discount_rate": 0,
@@ -27,7 +27,7 @@
     {
       "id": "2204272330",
       "title": "담백한 소고기 미역국",
-      "image": "https://image3.coupangcdn.com/image/retail/images/7546936022951-2e15fda7-7206-4cd0-a433-4f6f54076c75.jpg",
+      "image": "https://image11.coupangcdn.com/image/retail/images/7546936022951-2e15fda7-7206-4cd0-a433-4f6f54076c75.jpg",
       "price": 10350,
       "original_price": 10350,
       "discount_rate": 0,
@@ -44,7 +44,7 @@
     {
       "id": "1310396692",
       "title": "곰곰 간장버터 새우볶음밥 (냉동)",
-      "image": "https://image9.coupangcdn.com/image/retail/images/4690187452908985-ec1ae903-c39b-4cc3-935d-da42455c567e.png",
+      "image": "https://image11.coupangcdn.com/image/retail/images/4690187452908985-ec1ae903-c39b-4cc3-935d-da42455c567e.png",
       "price": 11180,
       "original_price": 11180,
       "discount_rate": 0,
@@ -61,7 +61,7 @@
     {
       "id": "8187326904",
       "title": "미닛메이드 레몬에이드 탄산음료",
-      "image": "https://img1a.coupangcdn.com/image/retail/images/2025/03/20/10/8/ff0ae358-aeaa-47bd-9ecf-d984bc25fac7.jpg",
+      "image": "https://image13.coupangcdn.com/image/retail/images/2025/03/20/10/8/ff0ae358-aeaa-47bd-9ecf-d984bc25fac7.jpg",
       "price": 12390,
       "original_price": 12390,
       "discount_rate": 0,
@@ -78,7 +78,7 @@
     {
       "id": "7871935374",
       "title": "크린랩 플러스 크린장갑",
-      "image": "https://image2.coupangcdn.com/image/retail/images/333615474237868-22912ecf-ab5c-4915-b5ac-021104b1b07b.png",
+      "image": "https://image9.coupangcdn.com/image/retail/images/333615474237868-22912ecf-ab5c-4915-b5ac-021104b1b07b.png",
       "price": 13000,
       "original_price": 13000,
       "discount_rate": 0,
@@ -95,7 +95,7 @@
     {
       "id": "1703093047",
       "title": "스너글 초고농축 섬유유연제 오리지널 허거블 코튼 본품",
-      "image": "https://img1c.coupangcdn.com/image/retail/images/2880720212916693-651639b0-11c5-4c0d-9de4-42b19ad80ecc.jpg",
+      "image": "https://image8.coupangcdn.com/image/retail/images/2880720212916693-651639b0-11c5-4c0d-9de4-42b19ad80ecc.jpg",
       "price": 14650,
       "original_price": 14650,
       "discount_rate": 0,
@@ -112,7 +112,7 @@
     {
       "id": "8527004003",
       "title": "피지 모락셀라 냄새제거 세탁세제 코튼향",
-      "image": "https://image4.coupangcdn.com/image/retail/images/2026/04/06/16/1/1b23d043-ce1e-46e9-b7af-f803a16c6132.jpg",
+      "image": "https://img1a.coupangcdn.com/image/retail/images/2026/04/06/16/1/1b23d043-ce1e-46e9-b7af-f803a16c6132.jpg",
       "price": 15950,
       "original_price": 15950,
       "discount_rate": 0,
@@ -129,7 +129,7 @@
     {
       "id": "8314804599",
       "title": "블랑카우 BHA 여드름 기능성 바디워시",
-      "image": "https://image6.coupangcdn.com/image/retail/images/87532064983410-83676384-1fbe-47d7-800c-07addc49d6eb.jpg",
+      "image": "https://image8.coupangcdn.com/image/retail/images/87532064983410-83676384-1fbe-47d7-800c-07addc49d6eb.jpg",
       "price": 16250,
       "original_price": 16250,
       "discount_rate": 0,
@@ -146,7 +146,7 @@
     {
       "id": "10000011619689",
       "title": "(골드박스) 입장권 1인권",
-      "image": "https://img5c.coupangcdn.com/image/travel_reactor/travelSeller/common/A00668506/8c137099-b1ba-418e-93ba-a7114dbce067.jpg",
+      "image": "https://static.coupangcdn.com/image/travel_reactor/travelSeller/common/A00668506/8c137099-b1ba-418e-93ba-a7114dbce067.jpg",
       "price": 20000,
       "original_price": 20000,
       "discount_rate": 0,
@@ -163,7 +163,7 @@
     {
       "id": "9752442531",
       "title": "스카치브라이트 올뉴 정전기 청소포 200매",
-      "image": "https://img4a.coupangcdn.com/image/retail/images/100701629944995-3d9c719a-0b3d-4542-8043-7ff673427f69.jpg",
+      "image": "https://static.coupangcdn.com/image/retail/images/100701629944995-3d9c719a-0b3d-4542-8043-7ff673427f69.jpg",
       "price": 22330,
       "original_price": 22330,
       "discount_rate": 0,
@@ -180,7 +180,7 @@
     {
       "id": "5111828813",
       "title": "보로탈코 크레마 벨루탄테 바디크림",
-      "image": "https://image12.coupangcdn.com/image/vendor_inventory/8a4e/8f543480bb301943cdab0632cdaef3fcb50c81316e6b0984b9258df5a238.jpg",
+      "image": "https://image11.coupangcdn.com/image/vendor_inventory/8a4e/8f543480bb301943cdab0632cdaef3fcb50c81316e6b0984b9258df5a238.jpg",
       "price": 23010,
       "original_price": 23010,
       "discount_rate": 0,
@@ -200,7 +200,7 @@
     {
       "id": "9371774",
       "title": "코카콜라 오리지널",
-      "image": "https://img1c.coupangcdn.com/image/retail/images/2918734753703087-096f0cda-b353-4cae-b267-5146a90df5ba.jpg",
+      "image": "https://image5.coupangcdn.com/image/retail/images/2918734753703087-096f0cda-b353-4cae-b267-5146a90df5ba.jpg",
       "price": 25880,
       "original_price": 25880,
       "discount_rate": 0,
@@ -217,7 +217,7 @@
     {
       "id": "10000011619691",
       "title": "(골드박스)낮 12시 이전 입장권(동물원포함) 1인권",
-      "image": "https://img4a.coupangcdn.com/image/travel_reactor/travelSeller/common/A00668506/d2e9b091-e46a-4b5e-a06a-299373beabcf.jpg",
+      "image": "https://img2a.coupangcdn.com/image/travel_reactor/travelSeller/common/A00668506/d2e9b091-e46a-4b5e-a06a-299373beabcf.jpg",
       "price": 27000,
       "original_price": 27000,
       "discount_rate": 0,
@@ -234,7 +234,7 @@
     {
       "id": "9675498190",
       "title": "키루에  스탠드 옷걸이 이동식 행거 바퀴형 수납 바구니 모자걸이 다용도 행거",
-      "image": "https://img3c.coupangcdn.com/image/vendor_inventory/21a3/833e1f30efb612d870bb31a7a94979b973ba7a1dd8ad21a84650022b32a5.jpg",
+      "image": "https://image13.coupangcdn.com/image/vendor_inventory/21a3/833e1f30efb612d870bb31a7a94979b973ba7a1dd8ad21a84650022b32a5.jpg",
       "price": 27400,
       "original_price": 27400,
       "discount_rate": 0,
@@ -251,7 +251,7 @@
     {
       "id": "4854841262",
       "title": "에델코첸 통3중 이지프리즘 스텐 웍팬 + 뚜껑",
-      "image": "https://img5c.coupangcdn.com/image/retail/images/2019/06/19/23/8/b4ff9a34-6167-4110-a3e7-e3f02d39dbe2.jpg",
+      "image": "https://image10.coupangcdn.com/image/retail/images/2019/06/19/23/8/b4ff9a34-6167-4110-a3e7-e3f02d39dbe2.jpg",
       "price": 29900,
       "original_price": 29900,
       "discount_rate": 0,
@@ -268,7 +268,7 @@
     {
       "id": "8502482099",
       "title": "실바트 인덕션 까리노 프라이팬",
-      "image": "https://img1a.coupangcdn.com/image/retail/images/2024/07/08/17/6/8ffa1708-4d27-4c04-bade-c52b7107e412.jpg",
+      "image": "https://image4.coupangcdn.com/image/retail/images/2024/07/08/17/6/8ffa1708-4d27-4c04-bade-c52b7107e412.jpg",
       "price": 37900,
       "original_price": 37900,
       "discount_rate": 0,
@@ -288,7 +288,7 @@
     {
       "id": "10000011381705",
       "title": "☆레스트리☆ ● S20 타워 클린",
-      "image": "https://img3c.coupangcdn.com/image/travel_reactor/travelSeller/resort/A00161284/6d8216a9-c633-49c7-a3be-806ca235561b.jpg",
+      "image": "https://img4a.coupangcdn.com/image/travel_reactor/travelSeller/resort/A00161284/6d8216a9-c633-49c7-a3be-806ca235561b.jpg",
       "price": 363400,
       "original_price": 363400,
       "discount_rate": 0,
@@ -305,7 +305,7 @@
     {
       "id": "9715279193",
       "title": "한성컴퓨터 4K UHD QLED 이동형 스마트 TV 스탠드 세트",
-      "image": "https://image2.coupangcdn.com/image/retail/images/227675110151544-528679e7-9bb6-43be-812e-d37b0c7ecad0.jpg",
+      "image": "https://image9.coupangcdn.com/image/retail/images/227675110151544-528679e7-9bb6-43be-812e-d37b0c7ecad0.jpg",
       "price": 469000,
       "original_price": 469000,
       "discount_rate": 0,
