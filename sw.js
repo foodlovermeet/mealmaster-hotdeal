@@ -1,4 +1,4 @@
-/* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·gmarket_deals.json·toss_deals.json·config.json 네트워크 우선) */
+/* 식단선생 핫딜 — 서비스 워커 (PWA 오프라인 셸 + deals.json·gmarket_deals.json·toss_deals.json·seasonal_deals.json·config.json 네트워크 우선) */
 /* v39: 토스쇼핑 지면 배너에 상품 카드(.badge-mall.is-toss)와 같은 파란 '토스' 알약 배지 추가 */
 /* v40: 상품 공유(링크 복사) · 찜(favs_v1) · 빠른 필터 칩 + G마켓 30일 최저가 배지 반영 */
 /* v41: KST 자정 마감 카운트다운 · 단위 단가 자동 표기 · ?q=/?mall=/?filter=/?src= 직링크 */
@@ -14,12 +14,13 @@
 /* v51: 우상단 .midnight-chip 시계 배지 숨김 */
 /* v54: 카드 너비·높이 여유 확보(152/96 · 인기템 132/84) + 제목 2줄 복구 */
 /* v55: 🏆 토스 BEST 인기템 10개 별도 섹션(bestDeals) · BEST 배지 · 신선식품 품목 칩 */
-var CACHE_NAME = 'mealmaster-hotdeal-v55';
+/* v56: 🍊 1월 제철음식 섹션(data/seasonal_deals.json) · 식단선생 뱃지 · 제철 배지 */
+var CACHE_NAME = 'mealmaster-hotdeal-v56';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=55',
-  './app.js?v=55',
+  './style.css?v=56',
+  './app.js?v=56',
   './manifest.json',
   './assets/mealmaster-avatar.jpg',
   './icons/icon-192.png',
@@ -54,8 +55,8 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(request.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
 
-  /* 핫딜 데이터·설정(쿠팡 deals.json · G마켓 gmarket_deals.json · 토스 toss_deals.json · 텔레그램/뮤즈 링크)은 항상 최신 우선, 실패 시 캐시로 대체 */
-  if (url.pathname.indexOf('/data/deals.json') !== -1 || url.pathname.indexOf('/data/gmarket_deals.json') !== -1 || url.pathname.indexOf('/data/toss_deals.json') !== -1 || url.pathname.indexOf('/data/config.json') !== -1) {
+  /* 핫딜 데이터·설정(쿠팡 deals.json · G마켓 gmarket_deals.json · 토스 toss_deals.json · 제철 seasonal_deals.json · 텔레그램/뮤즈 링크)은 항상 최신 우선, 실패 시 캐시로 대체 */
+  if (url.pathname.indexOf('/data/deals.json') !== -1 || url.pathname.indexOf('/data/gmarket_deals.json') !== -1 || url.pathname.indexOf('/data/toss_deals.json') !== -1 || url.pathname.indexOf('/data/seasonal_deals.json') !== -1 || url.pathname.indexOf('/data/config.json') !== -1) {
     event.respondWith(
       fetch(request, { cache: 'no-store' })
         .then(function (response) {

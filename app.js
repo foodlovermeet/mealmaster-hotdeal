@@ -16,6 +16,8 @@
         · 최근 본 상품 바(localStorage mm_recent_deals_v1 · 최대 6개 · 지우기) · PWA 설치 배너(7일 숨김)
    v55: 🏆 토스 BEST 인기템 — data/toss_deals.json 의 bestDeals 10개를 하루특가 20개와 별도 섹션으로 노출
         (마감 없이 상시 · BEST 배지 · 신선식품 품목 칩 · 검색/토스 칩/찜/공유/최근 본 상품 호환)
+   v56: 🍊 1월 제철음식 — data/seasonal_deals.json(매월 교체) 10개를 맨 위 별도 섹션으로 노출
+        (제목 옆 식단선생 뱃지 · 부제 · 제철 배지 · 검색/신선식품 칩/찜/공유/최근 본 상품 호환)
    ========================================================================== */
 (function () {
   'use strict';
@@ -25,6 +27,8 @@
   var GMARKET_DEALS_URL = 'data/gmarket_deals.json';
   /* v36: 토스쇼핑 쉐어링크 특가 — 쿠팡·G마켓과 완전히 분리된 파일 */
   var TOSS_DEALS_URL = 'data/toss_deals.json';
+  /* v56: 🍊 제철음식 — 매월 교체하는 별도 파일 (다른 딜 파일은 건드리지 않는다) */
+  var SEASONAL_DEALS_URL = 'data/seasonal_deals.json';
   var CONFIG_URL = 'data/config.json';
 
   /* 카테고리 칩(v23) — 확정 순서·이름. 식품은 제목 키워드로 실시간 세분화한다.
@@ -405,6 +409,12 @@
      마지막 생활잡화(전체 매치)가 남은 딜을 모두 받아 누락 0건을 보장한다. */
   var SECTIONS = [
     {
+      /* v56: 🍊 제철음식 — data/seasonal_deals.json 의 seasonal 딜만 맨 위 섹션으로 모은다 */
+      key: 'seasonal',
+      title: '제철음식',
+      match: function (d) { return d.seasonal === true; }
+    },
+    {
       /* v34: G마켓 플래시세일·온라인 최저가를 '전체' 홈 맨 위에 강조 */
       key: 'gmarket',
       title: 'G마켓 초특가',
@@ -512,6 +522,8 @@
     expanded: {},
     tossLandingLinks: [],
     tossBestDeals: [],
+    seasonalMeta: null,
+    seasonalDeals: [],
     recent: [],
     loaded: false,
     config: {
@@ -857,6 +869,9 @@
       expiresTs: hasTimedSale ? expiresTs : 0,
       /* v55: 토스 BEST 인기템 — 마감 없이 상시 노출(expiresAt null), 하루특가와 구분 */
       isBest: isToss && Boolean(raw.isBest),
+      /* v56: 🍊 제철음식 전용 딜(별도 파일 seasonal_deals.json) */
+      seasonal: Boolean(raw.seasonal) || raw.source === 'gmarket_curator_seasonal',
+      seasonTag: typeof raw.seasonTag === 'string' ? raw.seasonTag.trim() : '',
       unitPriceText: mall === 'gmarket' && typeof raw.unitPriceText === 'string' ? raw.unitPriceText.trim() : '',
       /* v36: 토스쇼핑 전용 필드 (flashSale = 선착순특가, isLowest30d = 30일 최저가, isNextDay = 내일도착) */
       isNextDay: isToss && Boolean(raw.isNextDay),
@@ -1498,6 +1513,8 @@
 
   function cardHtml(deal) {
     var badges = [];
+    /* v56: 제철음식 딜 — 썸네일 첫 배지로 '제철' 표시 (v52 규칙상 첫 배지만 노출) */
+    if (deal.seasonal) badges.push('<span class="badge badge-season">제철</span>');
     /* v36: 토스 '지금 30일 내 최저가예요' → 30일 최저가 배지 */
     if (deal.isLowest30d) badges.push(lowestBadgeHtml());
     if (deal.mall === 'toss') {
@@ -1662,18 +1679,41 @@
   /* 섹션별 딜을 위에서부터 순서대로 배정하며 seen 에 넣어 상품 중복 0건을 만든다 */
   var computedSections = [];
 
+  /* v56: 제철음식 섹션 제목·부제·뱃지는 data/seasonal_deals.json 에서 매월 바꾼다 */
+  function seasonalSectionMeta() {
+    var meta = state.seasonalMeta || {};
+    var month = Number(meta.month);
+    var fallbackTitle = (month >= 1 && month <= 12 ? month + '월 ' : '') + '제철음식';
+    return {
+      title: String(meta.title || '').trim() || fallbackTitle,
+      subtitle: String(meta.subtitle || '').trim(),
+      badge: String(meta.badge || '').trim()
+    };
+  }
+
   function computeSections() {
     var seen = {};
     computedSections = SECTIONS.map(function (sec) {
+      var outSec = sec;
+      if (sec.key === 'seasonal') {
+        var meta = seasonalSectionMeta();
+        outSec = {
+          key: sec.key,
+          title: meta.title,
+          subtitle: meta.subtitle,
+          badge: meta.badge,
+          match: sec.match
+        };
+      }
       var picked = [];
       state.deals.forEach(function (d) {
         if (seen[d.id]) return;
-        if (sec.limit && picked.length >= sec.limit) return;
-        if (!sec.match(d)) return;
+        if (outSec.limit && picked.length >= outSec.limit) return;
+        if (!outSec.match(d)) return;
         picked.push(d);
         seen[d.id] = true;
       });
-      return { sec: sec, deals: picked.sort(byOrder) };
+      return { sec: outSec, deals: picked.sort(byOrder) };
     });
     return computedSections;
   }
@@ -1704,11 +1744,13 @@
         ? '<button class="sec-toggle" type="button" data-sec="' + sec.key + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">' + (expanded ? '접기' : '펼쳐보기') + '</button>'
         : '';
       var midnightChip = deals.some(isMidnightDeadlineDeal) ? midnightCountdownHtml() : '';
-      html += '<section class="section" data-sec="' + sec.key + '">' +
+      var badgeHtml = sec.badge ? '<span class="season-badge">' + esc(sec.badge) + '</span>' : '';
+      var subHtml = sec.subtitle ? '<p class="sec-sub">' + esc(sec.subtitle) + '</p>' : '';
+      html += '<section class="section' + (sec.key === 'seasonal' ? ' sec-seasonal' : '') + '" data-sec="' + sec.key + '">' +
         '<div class="sec-head">' +
-          '<h2 class="sec-title">' + esc(sec.title) + '<span class="sec-count">' + deals.length + '</span></h2>' +
+          '<h2 class="sec-title">' + esc(sec.title) + badgeHtml + '<span class="sec-count">' + deals.length + '</span></h2>' +
           '<span class="sec-right">' + midnightChip + toggle + '</span>' +
-        '</div>' +
+        '</div>' + subHtml +
         '<div class="sec-body">' + sectionBodyHtml(deals, expanded) + '</div>' +
       '</section>';
     });
@@ -2299,6 +2341,27 @@
       .catch(function () { return []; });
   }
 
+  /* v56: 🍊 제철음식 — 매월 교체되는 별도 파일. 파일이 없거나 실패해도 다른 딜은 그대로 보인다 */
+  function fetchSeasonalDeals() {
+    return fetch(SEASONAL_DEALS_URL + '?ts=' + Date.now(), { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (!data || typeof data !== 'object') return { meta: null, deals: [] };
+        return {
+          meta: {
+            month: data.month,
+            seasonLabel: String(data.seasonLabel || '').trim(),
+            title: String(data.title || '').trim(),
+            subtitle: String(data.subtitle || '').trim(),
+            badge: String(data.badge || '').trim(),
+            updatedAt: String(data.updatedAt || '').trim()
+          },
+          deals: Array.isArray(data.deals) ? data.deals : []
+        };
+      })
+      .catch(function () { return { meta: null, deals: [] }; });
+  }
+
   /* v36: 토스쇼핑 쉐어링크 특가 + 지면 링크 — 파일이 없거나 실패해도 다른 딜은 그대로 보인다 */
   function fetchTossDeals() {
     return fetch(TOSS_DEALS_URL + '?ts=' + Date.now(), { cache: 'no-store' })
@@ -2335,13 +2398,15 @@
         return res.json();
       }),
       fetchGmarketDeals(),
-      fetchTossDeals()
+      fetchTossDeals(),
+      fetchSeasonalDeals()
     ])
       .then(function (results) {
         var data = results[1];
         var rawDeals = extractRawDeals(data);
         var rawGmarket = results[2] || [];
         var rawToss = results[3] || { landingLinks: [], deals: [] };
+        var rawSeasonal = results[4] || { meta: null, deals: [] };
 
         var coupangDeals = rawDeals.map(function (d, i) { return normalizeDeal(d, i, 'coupang'); }).filter(Boolean);
         var gmarketDeals = rawGmarket.map(function (d, i) {
@@ -2355,9 +2420,19 @@
           return normalizeDeal(d, coupangDeals.length + gmarketDeals.length + tossDeals.length + i, 'toss');
         }).filter(function (d) { return Boolean(d) && d.mall === 'toss'; });
 
+        var seasonalBaseOrder = coupangDeals.length + gmarketDeals.length + tossDeals.length + tossBestDeals.length;
+        var seasonalDeals = (rawSeasonal.deals || []).map(function (d, i) {
+          return normalizeDeal(d, seasonalBaseOrder + i, 'gmarket');
+        }).filter(function (d) { return Boolean(d) && d.mall === 'gmarket'; });
+        seasonalDeals.forEach(function (d) { d.seasonal = true; });
+
         state.allDeals = coupangDeals.concat(gmarketDeals).concat(tossDeals).concat(tossBestDeals);
+        /* v56: 제철음식 10개는 기존 3사 목록 뒤에 별도로 더한다 (기존 순서·중복 규칙 유지) */
+        state.allDeals = state.allDeals.concat(seasonalDeals);
         state.tossLandingLinks = rawToss.landingLinks || [];
         state.tossBestDeals = tossBestDeals;
+        state.seasonalMeta = rawSeasonal.meta || null;
+        state.seasonalDeals = seasonalDeals;
         state.deals = filterActiveDeals(state.allDeals);
         state.mode = data && data.mode === 'live' ? 'live' : 'sample';
         state.updatedAt = data && (data.updated_at || data.updatedAt) ? (data.updated_at || data.updatedAt) : '';
@@ -2669,7 +2744,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v55',
+      version: 'v56',
       computeUnitPrice: computeUnitPrice,
       computeUnitPriceLabel: computeUnitPriceLabel,
       formatClockKst: formatClockKst,

@@ -14,13 +14,14 @@
 ├── index.html                       # 페이지 마크업 (B안 · 2열 핫딜 앱 스타일)
 ├── mealmaster-app.html              # 식단선생 월간 식단표 앱 HTML 보존본 (2026-12-31 업로드분)
 ├── style.css                        # 코랄·오렌지 커머스 UI 스타일
-├── app.js                           # deals.json · gmarket_deals.json · toss_deals.json 로드 · 필터/정렬/검색 · 모달 · 탭바
+├── app.js                           # deals.json · gmarket_deals.json · toss_deals.json · seasonal_deals.json 로드 · 필터/정렬/검색 · 모달 · 탭바
 ├── manifest.json                    # PWA 매니페스트
-├── sw.js                            # 서비스 워커 (오프라인 셸 + deals.json·gmarket_deals.json·toss_deals.json 최신 우선)
+├── sw.js                            # 서비스 워커 (오프라인 셸 + deals.json·gmarket_deals.json·toss_deals.json·seasonal_deals.json 최신 우선)
 ├── icons/                           # PWA 아이콘 (192·512·maskable·apple-touch)
 ├── data/deals.json                  # 쿠팡 핫딜 데이터 (mode: sample → live, 30분 자동 갱신)
 ├── data/gmarket_deals.json          # G마켓 수동 엄선 특가 (v34 · v40부터 isLowest30d 자동 추적)
 ├── data/toss_deals.json             # 토스쇼핑 쉐어링크 특가 + 지면 링크 (v36 · 쿠팡 자동 갱신과 분리)
+├── data/seasonal_deals.json         # 🍊 1월 제철음식 10개 (v56 · month/seasonLabel/badge/updatedAt · 매월 교체)
 ├── data/price_history.json          # 상품별 30일 가격 추적 기록 (하루 1개 최저가 포인트)
 ├── data/config.json                 # 알림 채널·추천상품 링크 설정 (텔레그램·뮤즈)
 ├── data/sent_telegram.json          # 텔레그램 알림 발송 기록 (TELEGRAM_* 설정 시 자동 생성)
@@ -30,6 +31,7 @@
 ├── tests/test_gmarket_telegram.py   # G마켓 딜 텔레그램 자동 발송 테스트 (mock)
 ├── tests/test_toss_integration.py   # 토스쇼핑 연동(v36) 테스트 (데이터 스키마·분리·sw/앱 확인)
 ├── tests/test_toss_telegram.py      # 토스쇼핑 딜 텔레그램 자동 발송 테스트 (mock)
+├── tests/test_seasonal_deals.py     # 제철음식 섹션(v56) 데이터·프론트엔드 연결 테스트
 ├── .github/workflows/update-deals.yml  # 30분마다 자동 갱신 워크플로
 └── .nojekyll                        # GitHub Pages Jekyll 처리 비활성화
 ```
@@ -214,6 +216,16 @@
 - **섹션**: 홈에 `토스 선착순특가` 섹션이 추가되고, 검색창 바로 위에 `토스쇼핑 특가지면 바로가기` 슬림 1줄 가로 스크롤 버튼 바(`선착순특가` · `최저가보상` · `오아시스` · `뷰티` · `쇼핑홈`)가 붙습니다(v37 · 히어로 행과 같은 높이 52/62/48px · 항목별 포인트 컬러 · 오른쪽 스크롤 힌트).
 - **분리 보장**: `scripts/fetch_coupang_deals.py` 와 `.github/workflows/update-deals.yml` 은 `toss_deals.json` 을 쓰거나 `git add` 하지 않습니다(텔레그램 발송을 위해 읽기만 함).
 - **🏆 토스 BEST 인기템 (v55, `bestDeals`)**: 토스쇼핑 BEST 상위 인기템 10개를 `deals` 20개와 별도 섹션(`🏆 토스 BEST 인기템`, `토스 선착순특가` 바로 아래)으로 노출합니다. 각 항목은 `isBest: true` · `flashSale: false` · `expiresAt: null`(마감 없이 상시) · `price: null` 이고, 카드에는 금색 `BEST` 배지가 붙습니다. `토스` 칩 · 검색 · 찜 · 공유 · 최근 본 상품에는 하루특가와 함께 잡히며, `토스 선착순특가` 섹션에는 `isBest` 가 아닌 하루특가 20개만 들어갑니다. 매일 00:15 자동 갱신(`deals`)은 `bestDeals`·`landingLinks` 를 건드리지 않습니다.
+
+## 🍊 제철음식 섹션 (`data/seasonal_deals.json`, v56)
+
+매월 제철을 맞은 신선 식재료 10개를 `data/seasonal_deals.json` 하나로 관리하는 별도 섹션입니다. `data/deals.json` · `data/gmarket_deals.json` · `data/toss_deals.json` 은 건드리지 않습니다.
+
+- **파일 루트**: `{ "month": 1, "seasonLabel": "1월 겨울 제철", "title": "🍊 1월 제철음식", "badge": "식단선생", "subtitle": "…", "updatedAt": "<KST ISO 8601>", "deals": [ … 10개 ] }`
+- **딜 필드**: 기존 G마켓 딜 스키마(`id` · `mall: "gmarket"` · `title` · `price` · `originalPrice` · `discountRate` · `imageUrl` · `affiliateUrl` · `category: "신선식품"` · `rating` · `reviewCount` · `isFreeShipping` · `unitPriceText` …) + `seasonal: true` · `seasonTag`.
+- **제휴 링크**: G마켓 큐레이터 `https://link.gmarket.co.kr/gate/curator/...` 만 사용합니다(본 페이지의 3사 대가성 문구 그대로 유지).
+- **화면**: 홈 섹션 맨 위에 `🍊 1월 제철음식` + 주황 그라디언트 `식단선생` 뱃지 + 부제가 표시되고, 카드 썸네일에는 `제철` 배지가 붙습니다. 검색 · `신선식품` 칩 · 찜 · 공유 · 최근 본 상품과 호환됩니다.
+- **매월 교체**: `month` · `seasonLabel` · `title` · `subtitle` · `updatedAt` · `deals` 만 새 달 제철 품목으로 바꾸면 됩니다. `sw.js` 는 `seasonal_deals.json` 을 네트워크 우선으로 읽습니다(v56).
 
 ## 알림 채널·링크 설정 (`data/config.json`)
 

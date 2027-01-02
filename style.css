@@ -791,6 +791,42 @@ img { display: block; max-width: 100%; }
 .sec-toggle:hover { background: #ffe6db; }
 .sec-toggle:active { transform: scale(.97); }
 
+/* ---------- v56: 🍊 제철음식 섹션 + 식단선생 뱃지 ---------- */
+.sec-seasonal .sec-head {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.sec-seasonal .sec-title {
+  flex-wrap: wrap;
+  white-space: normal;
+  row-gap: 4px;
+  min-width: 0;
+}
+.season-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 2px 8px 3px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff8a1f 0%, #ff3d2e 100%);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(255, 90, 42, .28);
+}
+.sec-sub {
+  margin: -2px 2px 8px;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
 /* 가로 스크롤 리스트 */
 .deal-row {
   display: flex;
@@ -917,6 +953,8 @@ img { display: block; max-width: 100%; }
 .badge-online { background: var(--red); }
 .badge-flash { background: var(--blue); }
 .badge-time { background: #f08c00; }
+/* v56: 🍊 제철음식 딜 — 카드 썸네일 첫 배지 */
+.badge-season { background: linear-gradient(135deg, #ff8a1f 0%, #ff3d2e 100%); }
 
 /* v26: 찜하기 하트 버튼 — 이미지 우하단(좌상단 쿠팡 배지·우상단 배지 스택과 겹치지 않음) */
 .like-btn {

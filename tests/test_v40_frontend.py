@@ -31,9 +31,9 @@ class V40FrontendTest(unittest.TestCase):
 
     # ---- 캐시 버전 ----
     def test_service_worker_cache_v43(self):
-        self.assertIn("var CACHE_NAME = 'mealmaster-hotdeal-v55';", self.sw)
+        self.assertIn("var CACHE_NAME = 'mealmaster-hotdeal-v56';", self.sw)
         self.assertNotIn("mealmaster-hotdeal-v40", self.sw)
-        self.assertIn("v55", self.sw)
+        self.assertIn("v56", self.sw)
 
     # ---- 찜(북마크) ----
     def test_fav_storage_keys_and_toggle(self):
@@ -136,7 +136,7 @@ class V40FrontendTest(unittest.TestCase):
             self.assertIn(token, self.css, token)
 
     def test_app_version_marker_v43(self):
-        self.assertIn("version: 'v55'", self.app)
+        self.assertIn("version: 'v56'", self.app)
         self.assertNotIn("version: 'v42'", self.app)
         self.assertNotIn("version: 'v40'", self.app)
 
