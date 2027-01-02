@@ -65,7 +65,7 @@
       "rating": 4.7,
       "reviewCount": 14,
       "createdAt": "2027-01-02T10:28:00+09:00",
-      "isLowest30d": true
+      "isLowest30d": false
     },
     {
       "id": "gm-4901909647",
@@ -87,7 +87,7 @@
       "rating": 4.4,
       "reviewCount": 938,
       "createdAt": "2027-01-02T10:28:00+09:00",
-      "isLowest30d": true
+      "isLowest30d": false
     },
     {
       "id": "gm-4689471879",
@@ -569,7 +569,9 @@
       "rating": 4.7,
       "reviewCount": 26041,
       "createdAt": "2027-01-01T14:53:25+09:00",
-      "isLowest30d": false
+      "isLowest30d": true,
+      "prevPrice": 18510,
+      "priceDropPct": 3
     },
     {
       "id": "gm-4253735416",
