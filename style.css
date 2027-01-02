@@ -1580,6 +1580,8 @@ a.modal-btn { text-decoration: none; }
 /* 파란 토스 배지 · 선착순특가 · 내일도착 · 히어로/칩 파랑 */
 .badge-mall.is-toss { background: #2b6bff; color: #fff; }
 .badge-toss-flash { background: #1d4ed8; }
+/* v55: 🏆 토스 BEST 인기템 — 마감 없이 상시 노출되는 국민 인기템 금색 BEST 배지 */
+.badge-toss-best { background: linear-gradient(135deg, #f7b500 0%, #e08a00 100%); color: #fff; }
 .badge-nextday { background: #0e9f5a; }
 .hero-tag.is-toss { background: #2b6bff; color: #fff; box-shadow: 0 1px 3px rgba(20, 50, 140, .28); }
 .chip.is-toss { color: #1153BD; border-color: rgba(20, 97, 217, .28); background: #E9F1FF; }
@@ -1587,6 +1589,11 @@ a.modal-btn { text-decoration: none; }
 .chip.is-toss:hover { border-color: rgba(20, 97, 217, .55); color: #0d4194; }
 .chip.is-toss.is-active { background: #2b6bff; border-color: #2b6bff; color: #fff; box-shadow: 0 3px 10px rgba(43, 107, 255, .30); }
 .chip.is-toss.is-active .chip-count { color: #fff; opacity: .88; }
+/* v55: 토스 BEST 인기템의 신선식품(두부·콩나물·계란·버섯) 품목 칩 */
+.chip[data-cat="신선식품"] { color: #1f7a3d; border-color: rgba(31, 122, 61, .28); background: #EAF8EF; }
+.chip[data-cat="신선식품"] .chip-count { color: #1f7a3d; opacity: .78; }
+.chip[data-cat="신선식품"].is-active { background: #1f9d55; border-color: #1f9d55; color: #fff; box-shadow: 0 3px 10px rgba(31, 157, 85, .28); }
+.chip[data-cat="신선식품"].is-active .chip-count { color: #fff; opacity: .88; }
 
 /* 카드: 평점·상품평 수 + '앱에서 특가 확인 →' 버튼 (가격을 지어내지 않음) */
 .deal-rating { margin: 0 0 2px; font-size: 10px; font-weight: 600; line-height: 1.2; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

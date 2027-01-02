@@ -13,12 +13,13 @@
 /* v50: .pop-price-toss 하단 중복 규칙 display: none 수정 */
 /* v51: 우상단 .midnight-chip 시계 배지 숨김 */
 /* v54: 카드 너비·높이 여유 확보(152/96 · 인기템 132/84) + 제목 2줄 복구 */
-var CACHE_NAME = 'mealmaster-hotdeal-v54';
+/* v55: 🏆 토스 BEST 인기템 10개 별도 섹션(bestDeals) · BEST 배지 · 신선식품 품목 칩 */
+var CACHE_NAME = 'mealmaster-hotdeal-v55';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=54',
-  './app.js?v=54',
+  './style.css?v=55',
+  './app.js?v=55',
   './manifest.json',
   './assets/mealmaster-avatar.jpg',
   './icons/icon-192.png',

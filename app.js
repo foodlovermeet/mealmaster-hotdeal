@@ -14,6 +14,8 @@
         · URL 쿼리 직링크(?q= · ?mall= · ?filter= · ?src=/utm_source 유입 기록)
    v43: 인기 검색어 추천 칩(데이터에 0건인 키워드는 자동 숨김) · ↑ 맨 위로 플로팅 버튼(400px 이상)
         · 최근 본 상품 바(localStorage mm_recent_deals_v1 · 최대 6개 · 지우기) · PWA 설치 배너(7일 숨김)
+   v55: 🏆 토스 BEST 인기템 — data/toss_deals.json 의 bestDeals 10개를 하루특가 20개와 별도 섹션으로 노출
+        (마감 없이 상시 · BEST 배지 · 신선식품 품목 칩 · 검색/토스 칩/찜/공유/최근 본 상품 호환)
    ========================================================================== */
 (function () {
   'use strict';
@@ -328,6 +330,8 @@
     { id: 'meal', row: 'category', label: '밀키트·간편식', match: function (d) { return hasItemCategory(d, '밀키트·간편식') || matchesFoodKeyword(d, MEAL_RE, true); } },
     { id: 'snack', row: 'category', label: '라면·간식', match: function (d) { return hasItemCategory(d, '라면·간식') || matchesFoodKeyword(d, SNACK_RE, false); } },
     { id: 'drink', row: 'category', label: '생수·음료', match: function (d) { return hasItemCategory(d, '생수·음료') || matchesFoodKeyword(d, DRINK_RE, true); } },
+    /* v55: 토스 BEST 인기템의 두부·콩나물·계란·버섯 등 신선 먹거리 */
+    { id: 'freshfood', row: 'category', label: '신선식품', match: function (d) { return hasItemCategory(d, '신선식품'); } },
     { id: 'kitchen', row: 'category', label: '주방가전', match: function (d) { return d.category === '주방가전'; } },
     { id: 'appliance', row: 'category', label: '생활가전', match: function (d) { return d.category === '생활가전'; } },
     { id: 'etc', row: 'category', label: '생활잡화', match: function (d) { return d.category === '기타' || d.category === '생활잡화'; } }
@@ -345,6 +349,7 @@
     '밀키트·간편식': '🍲',
     '라면·간식': '🍜',
     '생수·음료': '💧',
+    '신선식품': '🥬',
     '생활잡화': '🧺'
   };
   /* v28: 하단 '카테고리' 탭 모달 — 상단 2줄 칩(CATEGORIES)과 같은 항목·개수·이모지 */
@@ -362,6 +367,7 @@
     meal: '🍲',
     snack: '🍜',
     drink: '💧',
+    freshfood: '🥬',
     kitchen: '🍳',
     appliance: '🔌',
     etc: '🧺'
@@ -408,7 +414,13 @@
       /* v36: 토스쇼핑 쉐어링크 특가 — 파란 토스 배지·선착순특가·30일 최저가·남은 시간·내일도착 */
       key: 'toss',
       title: '토스 선착순특가',
-      match: function (d) { return d.mall === 'toss'; }
+      match: function (d) { return d.mall === 'toss' && !d.isBest; }
+    },
+    {
+      /* v55: 🏆 토스 BEST 인기템 — 마감(expiresAt null) 없이 상시 노출되는 국민 인기템 10개 */
+      key: 'tossbest',
+      title: '🏆 토스 BEST 인기템',
+      match: function (d) { return d.mall === 'toss' && d.isBest; }
     },
     {
       key: 'today',
@@ -499,6 +511,7 @@
     src: '',
     expanded: {},
     tossLandingLinks: [],
+    tossBestDeals: [],
     recent: [],
     loaded: false,
     config: {
@@ -801,7 +814,7 @@
     var isLowest30d = Boolean(raw.isLowest30d != null ? raw.isLowest30d : (raw.is_lowest_30d != null ? raw.is_lowest_30d : raw.lowest30d));
 
     var categories = ['식품', '주방가전', '생활가전', '로켓프레시', '기타',
-      '육류·닭', '수산물', '밀키트·간편식', '라면·간식', '생수·음료', '생활잡화'];
+      '육류·닭', '수산물', '밀키트·간편식', '라면·간식', '생수·음료', '신선식품', '생활잡화'];
     var category = categories.indexOf(raw.category) !== -1 ? raw.category : '기타';
 
     /* v34: G마켓 마감 시각(ISO 8601) — 지난 딜은 로딩 시점에 바로 걸러낸다 (v36: 토스도 동일) */
@@ -842,6 +855,8 @@
       flashSale: hasTimedSale && Boolean(raw.flashSale),
       expiresAt: hasTimedSale ? expiresAt : '',
       expiresTs: hasTimedSale ? expiresTs : 0,
+      /* v55: 토스 BEST 인기템 — 마감 없이 상시 노출(expiresAt null), 하루특가와 구분 */
+      isBest: isToss && Boolean(raw.isBest),
       unitPriceText: mall === 'gmarket' && typeof raw.unitPriceText === 'string' ? raw.unitPriceText.trim() : '',
       /* v36: 토스쇼핑 전용 필드 (flashSale = 선착순특가, isLowest30d = 30일 최저가, isNextDay = 내일도착) */
       isNextDay: isToss && Boolean(raw.isNextDay),
@@ -1486,6 +1501,8 @@
     /* v36: 토스 '지금 30일 내 최저가예요' → 30일 최저가 배지 */
     if (deal.isLowest30d) badges.push(lowestBadgeHtml());
     if (deal.mall === 'toss') {
+      /* v55: BEST 배지를 첫 번째로 — 썸네일 위 서브 배지 겹침 방지 규칙(v52)상 이것만 노출 */
+      if (deal.isBest) badges.push('<span class="badge badge-toss-best">BEST</span>');
       if (deal.flashSale) badges.push('<span class="badge badge-toss-flash">선착순특가</span>');
       var tossRemaining = remainingText(deal);
       if (tossRemaining) badges.push('<span class="badge badge-time">⏰ ' + esc(tossRemaining) + '</span>');
@@ -2300,7 +2317,7 @@
             url: validHttpUrl(l.url)
           };
         });
-        return { landingLinks: landingLinks, deals: extractRawDeals(data) };
+        return { landingLinks: landingLinks, deals: extractRawDeals(data), bestDeals: Array.isArray(data.bestDeals) ? data.bestDeals : [] };
       })
       .catch(function () { return { landingLinks: [], deals: [] }; });
   }
@@ -2334,8 +2351,13 @@
           return normalizeDeal(d, coupangDeals.length + gmarketDeals.length + i, 'toss');
         }).filter(function (d) { return Boolean(d) && d.mall === 'toss'; });
 
-        state.allDeals = coupangDeals.concat(gmarketDeals).concat(tossDeals);
+        var tossBestDeals = (rawToss.bestDeals || []).map(function (d, i) {
+          return normalizeDeal(d, coupangDeals.length + gmarketDeals.length + tossDeals.length + i, 'toss');
+        }).filter(function (d) { return Boolean(d) && d.mall === 'toss'; });
+
+        state.allDeals = coupangDeals.concat(gmarketDeals).concat(tossDeals).concat(tossBestDeals);
         state.tossLandingLinks = rawToss.landingLinks || [];
+        state.tossBestDeals = tossBestDeals;
         state.deals = filterActiveDeals(state.allDeals);
         state.mode = data && data.mode === 'live' ? 'live' : 'sample';
         state.updatedAt = data && (data.updated_at || data.updatedAt) ? (data.updated_at || data.updatedAt) : '';
@@ -2647,7 +2669,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v54',
+      version: 'v55',
       computeUnitPrice: computeUnitPrice,
       computeUnitPriceLabel: computeUnitPriceLabel,
       formatClockKst: formatClockKst,
@@ -2680,7 +2702,8 @@
           src: state.src
         };
       },
-      isPriceHidden: isPriceHidden
+      isPriceHidden: isPriceHidden,
+      normalizeDeal: normalizeDeal
     };
   }
 

@@ -33,6 +33,13 @@ ITEM_CATEGORIES = {
     "육류·닭", "수산물", "밀키트·간편식", "라면·간식", "생수·음료",
     "주방가전", "생활가전", "생활잡화",
 }
+# v55: 🏆 토스 BEST 인기템 — 신선한 먹거리(두부·콩나물·계란·버섯) 품목 추가
+BEST_ITEM_CATEGORIES = ITEM_CATEGORIES | {"신선식품"}
+BEST_REQUIRED_FIELDS = (
+    "id", "mall", "title", "price", "imageUrl", "affiliateUrl", "category",
+    "rating", "reviewCount", "flashSale", "lowest30d", "isBest",
+    "isNextDay", "isTomorrowDelivery", "expiresAt", "createdAt", "updatedAt",
+)
 TOSS_LINK_RE = r"^https://toss\.shopping/_m/[A-Za-z0-9]+$"
 DISCLOSURE_3 = (
     "이 페이지는 쿠팡 파트너스 · G마켓 큐레이터 · 토스쇼핑 쉐어링크 활동의 일환으로, "
@@ -109,6 +116,58 @@ class TossDataFileTest(unittest.TestCase):
                 self.assertRegex(deal["expiresAt"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
                 self.assertIn("+09:00", deal["expiresAt"])
 
+    def test_toss_best_deals_follow_schema(self):
+        """v55: 🏆 토스 BEST 인기템 10개 — 마감 없는 상시 노출(expiresAt null) · BEST 표시"""
+        data = json.loads(read(TOSS_PATH))
+        self.assertIn("bestDeals", data, "v55: bestDeals 배열 필요")
+        best = data["bestDeals"]
+        self.assertIsInstance(best, list)
+        self.assertEqual(len(best), 10, "🏆 토스 BEST 인기템은 10개")
+        seen = set()
+        for deal in best:
+            for key in BEST_REQUIRED_FIELDS:
+                self.assertIn(key, deal, "bestDeals에 %s 필드가 없습니다: %r" % (key, deal))
+            self.assertTrue(str(deal["id"]).startswith("toss-"))
+            self.assertNotIn(deal["id"], seen, "중복 id: %s" % deal["id"])
+            seen.add(deal["id"])
+            self.assertEqual(deal["mall"], "toss")
+            self.assertTrue(deal["title"].strip())
+            self.assertIs(deal["isBest"], True)
+            self.assertIs(deal["flashSale"], False)
+            self.assertIs(deal["lowest30d"], False)
+            self.assertIsNone(deal["price"], "가격은 지어내지 않고 null")
+            self.assertIsNone(deal["expiresAt"], "BEST는 마감 없이 상시 노출")
+            self.assertIn(deal["category"], BEST_ITEM_CATEGORIES)
+            self.assertGreaterEqual(deal["rating"], 4.5, "BEST는 평점 4.5 이상")
+            self.assertIsInstance(deal["reviewCount"], int)
+            self.assertGreater(deal["reviewCount"], 0)
+            self.assertRegex(deal["affiliateUrl"], TOSS_LINK_RE)
+            self.assertIn("resources-fe.toss.im/image-optimize/", deal["imageUrl"])
+            self.assertIsInstance(deal["isNextDay"], bool)
+            self.assertIsInstance(deal["isTomorrowDelivery"], bool)
+            self.assertRegex(deal["createdAt"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+            self.assertIn("+09:00", deal["createdAt"])
+            self.assertRegex(deal["updatedAt"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+
+    def test_best_deals_do_not_overlap_hot_deals_or_links(self):
+        data = json.loads(read(TOSS_PATH))
+        deals, best, links = data["deals"], data["bestDeals"], data["landingLinks"]
+        # v55: 기존 하루특가 20개 · 지면 링크 5종 그대로 보존
+        self.assertEqual(len(deals), 20)
+        self.assertEqual(len(links), 5)
+        self.assertEqual(set(), {d["title"] for d in deals} & {d["title"] for d in best},
+                         "하루특가 20개와 BEST 10개 중복 0건")
+        ids = [d["id"] for d in deals] + [d["id"] for d in best]
+        self.assertEqual(len(ids), len(set(ids)), "딜 id 중복")
+        urls = [l["url"] for l in links] + [d["affiliateUrl"] for d in deals] + [d["affiliateUrl"] for d in best]
+        self.assertEqual(len(urls), len(set(urls)), "토스 링크 중복")
+
+    def test_best_deals_cover_national_staples(self):
+        data = json.loads(read(TOSS_PATH))
+        titles = " ".join(d["title"] for d in data["bestDeals"])
+        for must in ("생수", "구운란", "물티슈", "키친타올"):
+            self.assertIn(must, titles, must)
+
     def test_known_candidates_are_included(self):
         data = json.loads(read(TOSS_PATH))
         titles = " ".join(d["title"] for d in data["deals"])
@@ -155,9 +214,14 @@ class TossIsolationTest(unittest.TestCase):
 class TossServiceWorkerTest(unittest.TestCase):
     def test_cache_version_is_v43(self):
         sw = read(SW_JS_PATH)
-        self.assertIn("mealmaster-hotdeal-v54", sw)
+        self.assertIn("mealmaster-hotdeal-v55", sw)
         self.assertNotIn("mealmaster-hotdeal-v40", sw)
-        self.assertIn("v54", sw)
+        self.assertIn("v55", sw)
+
+    def test_toss_best_shell_cache_bust_v55(self):
+        sw = read(SW_JS_PATH)
+        self.assertIn("'./style.css?v=55'", sw)
+        self.assertIn("'./app.js?v=55'", sw)
 
     def test_toss_feed_is_network_first(self):
         sw = read(SW_JS_PATH)
@@ -248,6 +312,23 @@ class TossAppJsTest(unittest.TestCase):
         self.assertIn("deal.mall !== 'gmarket' && deal.mall !== 'toss'", self.src)
         self.assertIn("function pruneExpiredDeals()", self.src)
 
+    def test_toss_best_section_and_badge(self):
+        # v55: 🏆 토스 BEST 인기템 — 하루특가(토스 선착순특가)와 분리된 별도 섹션
+        self.assertIn("title: '🏆 토스 BEST 인기템'", self.src)
+        self.assertIn("key: 'tossbest'", self.src)
+        self.assertIn("match: function (d) { return d.mall === 'toss' && d.isBest; }", self.src)
+        self.assertIn("match: function (d) { return d.mall === 'toss' && !d.isBest; }", self.src)
+        self.assertIn('if (deal.isBest) badges.push(\'<span class="badge badge-toss-best">BEST</span>\');', self.src)
+        self.assertIn("isBest: isToss && Boolean(raw.isBest)", self.src)
+        self.assertIn("bestDeals: Array.isArray(data.bestDeals) ? data.bestDeals : []", self.src)
+        self.assertIn("state.tossBestDeals = tossBestDeals;", self.src)
+        self.assertIn("state.allDeals = coupangDeals.concat(gmarketDeals).concat(tossDeals).concat(tossBestDeals);", self.src)
+        self.assertIn("tossBestDeals: [],", self.src)
+        # v55: 신선식품 품목 칩 (두부·콩나물·계란·버섯)
+        self.assertIn("{ id: 'freshfood', row: 'category', label: '신선식품', match: function (d) { return hasItemCategory(d, '신선식품'); } }", self.src)
+        self.assertIn("'신선식품': '🥬'", self.src)
+        self.assertIn("freshfood: '🥬'", self.src)
+
     def test_existing_features_kept(self):
         self.assertIn("와우가?", self.src)
         self.assertIn("쿠폰가?", self.src)
@@ -256,7 +337,7 @@ class TossAppJsTest(unittest.TestCase):
         self.assertIn("HERO_TIERS", self.src)
         self.assertIn("mealmaster_hotdeal_likes", self.src)
         self.assertIn("mealmaster_hotdeal_favs_v1", self.src)
-        self.assertIn("version: 'v54'", self.src)
+        self.assertIn("version: 'v55'", self.src)
 
     def test_sort_handles_null_price(self):
         self.assertIn("return ((a.price || Infinity) - (b.price || Infinity)) || (a.order - b.order);", self.src)
@@ -284,6 +365,13 @@ class TossHtmlCssTest(unittest.TestCase):
         self.assertEqual(controls.count('id="tossLanding"'), 1, "토스 지면 배너는 컨트롤 상자 안에 한 곳만")
         self.assertLess(controls.index('id="tossLanding"'), controls.index('class="search-box"'))
 
+    def test_css_best_badge_and_v55_cache_busters(self):
+        css = read(STYLE_PATH)
+        self.assertIn(".badge-toss-best", css)
+        html = read(INDEX_PATH)
+        self.assertIn("style.css?v=55", html)
+        self.assertIn("app.js?v=55", html)
+
     def test_css_defines_toss_styles(self):
         css = read(STYLE_PATH)
         for token in (".badge-mall.is-toss", ".badge-toss-flash", ".badge-nextday",
@@ -309,6 +397,104 @@ class TossHtmlCssTest(unittest.TestCase):
         # 기존 배지 스타일 유지
         for token in (".badge-rocket", ".badge-fresh", ".badge-lowest", ".badge-mall.is-gmarket"):
             self.assertIn(token, css)
+
+
+try:
+    import quickjs
+except ImportError:  # pragma: no cover
+    quickjs = None
+
+# test_v43_frontend.py 와 같은 최소 DOM 하네스 — normalizeDeal 단위 검증용
+HARNESS = r"""
+(function () {
+  var elsById = {};
+  globalThis.__testEls = elsById;
+  function makeEl(id) {
+    return {
+      id: id || '', style: {}, dataset: {}, hidden: false, value: '',
+      textContent: '', innerHTML: '', className: '',
+      classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+      addEventListener: function () {}, removeEventListener: function () {},
+      setAttribute: function () {}, getAttribute: function () { return null; }, removeAttribute: function () {},
+      querySelector: function () { return makeEl(''); }, querySelectorAll: function () { return []; },
+      focus: function () {}, select: function () {}, appendChild: function () {}, removeChild: function () {},
+      closest: function () { return null; }
+    };
+  }
+  var store = {};
+  globalThis.localStorage = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+    setItem: function (k, v) { store[k] = String(v); },
+    removeItem: function (k) { delete store[k]; }
+  };
+  globalThis.sessionStorage = { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} };
+  globalThis.document = {
+    getElementById: function (id) { if (!elsById[id]) elsById[id] = makeEl(id); return elsById[id]; },
+    querySelector: function (sel) { return makeEl(sel); },
+    querySelectorAll: function () { return []; },
+    addEventListener: function () {},
+    createElement: function () { return makeEl(''); },
+    body: makeEl('body'),
+    execCommand: function () { return true; }
+  };
+  globalThis.window = globalThis;
+  globalThis.navigator = {};
+  globalThis.location = { search: '', href: 'https://example.test/mealmaster-hotdeal/', pathname: '/mealmaster-hotdeal/', hash: '' };
+  globalThis.window.location = globalThis.location;
+  globalThis.history = { replaceState: function () {} };
+  globalThis.window.history = globalThis.history;
+  globalThis.scrollTo = function () {};
+  globalThis.addEventListener = function () {};
+  globalThis.removeEventListener = function () {};
+  globalThis.alert = function () {};
+  globalThis.setInterval = function () { return 0; };
+  globalThis.setTimeout = function () { return 0; };
+  globalThis.clearTimeout = function () {};
+  globalThis.fetch = function () { return new Promise(function () {}); };
+})();
+"""
+
+
+class TossBestDealLogicTest(unittest.TestCase):
+    """v55: bestDeals 가 앱 상태에서 하루특가와 구분되고 마감 필터에 걸리지 않는지 검증."""
+
+    @classmethod
+    def setUpClass(cls):
+        if quickjs is None:
+            raise unittest.SkipTest("quickjs not installed")
+        cls.ctx = quickjs.Context()
+        cls.ctx.eval(HARNESS)
+        cls.ctx.eval(read(APP_JS_PATH))
+
+    def _norm(self, raw, mall="toss"):
+        js = "JSON.stringify(window.__hotdeal.normalizeDeal(%s, 0, %s))" % (json.dumps(raw), json.dumps(mall))
+        return json.loads(self.ctx.eval(js))
+
+    def test_best_deal_is_marked_and_never_expires(self):
+        deal = self._norm({"id": "toss-best", "mall": "toss", "title": "시골두부 부침 찌개 겸용 번들, 300g, 2개",
+                           "price": None, "isBest": True, "expiresAt": None, "category": "신선식품",
+                           "rating": 5.0, "reviewCount": 329303, "isNextDay": False,
+                           "affiliateUrl": "https://toss.shopping/_m/zGAL2IMr"})
+        self.assertEqual(deal["mall"], "toss")
+        self.assertIs(deal["isBest"], True)
+        self.assertEqual(deal["price"], 0)
+        self.assertEqual(deal["expiresAt"], "")
+        self.assertEqual(deal["expiresTs"], 0)
+        self.assertEqual(deal["category"], "신선식품")
+        self.assertIs(deal["flashSale"], False)
+        self.assertEqual(deal["url"], "https://toss.shopping/_m/zGAL2IMr")
+
+    def test_hot_deal_and_other_mall_are_not_best(self):
+        hot = self._norm({"id": "toss-hot", "mall": "toss", "title": "하루특가 상품", "price": None,
+                          "expiresAt": "2027-01-02T23:59:59+09:00"})
+        self.assertIs(hot["isBest"], False)
+        self.assertGreater(hot["expiresTs"], 0)
+        gmarket = self._norm({"id": "g-1", "mall": "gmarket", "title": "G마켓 상품", "price": 1000, "isBest": True}, "gmarket")
+        self.assertIs(gmarket["isBest"], False)
+
+    def test_unknown_category_falls_back(self):
+        deal = self._norm({"id": "toss-x", "mall": "toss", "title": "상품", "price": None, "category": "없는카테고리"})
+        self.assertEqual(deal["category"], "기타")
 
 
 if __name__ == "__main__":
