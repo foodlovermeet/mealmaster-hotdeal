@@ -15,12 +15,13 @@
 /* v54: 카드 너비·높이 여유 확보(152/96 · 인기템 132/84) + 제목 2줄 복구 */
 /* v55: 🏆 토스 BEST 인기템 10개 별도 섹션(bestDeals) · BEST 배지 · 신선식품 품목 칩 */
 /* v56: 🍊 1월 제철음식 섹션(data/seasonal_deals.json) · 식단선생 뱃지 · 제철 배지 */
-var CACHE_NAME = 'mealmaster-hotdeal-v56';
+/* v57: 🍊 제철음식 3사 확장 (G마켓 10 + 쿠팡 5 + 토스 5 = 20개) */
+var CACHE_NAME = 'mealmaster-hotdeal-v57';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=56',
-  './app.js?v=56',
+  './style.css?v=57',
+  './app.js?v=57',
   './manifest.json',
   './assets/mealmaster-avatar.jpg',
   './icons/icon-192.png',

@@ -18,6 +18,8 @@
         (마감 없이 상시 · BEST 배지 · 신선식품 품목 칩 · 검색/토스 칩/찜/공유/최근 본 상품 호환)
    v56: 🍊 1월 제철음식 — data/seasonal_deals.json(매월 교체) 10개를 맨 위 별도 섹션으로 노출
         (제목 옆 식단선생 뱃지 · 부제 · 제철 배지 · 검색/신선식품 칩/찜/공유/최근 본 상품 호환)
+   v57: 🍊 제철음식 3사 확장 — G마켓 10 유지 + 쿠팡 5 + 토스 5 = 총 20개
+        (몰 뱃지 G마켓/쿠팡/토스 구분 · 신선식품 칩·몰 필터·검색 호환 · seasonal_deals.json 한 파일)
    ========================================================================== */
 (function () {
   'use strict';
@@ -382,9 +384,9 @@
     return deal.source === 'goldbox' || deal.badge === '골드박스';
   }
 
-  /* v34: G마켓 딜의 품목 카테고리(육류·닭 … 생수·음료) 직접 매칭 (v36: 토스도 동일 기준) */
+  /* v34: G마켓 딜의 품목 카테고리(육류·닭 … 생수·음료) 직접 매칭 (v36: 토스도 동일 기준, v57: 제철 쿠팡도 포함) */
   function hasItemCategory(deal, label) {
-    return (deal.mall === 'gmarket' || deal.mall === 'toss') && deal.category === label;
+    return (deal.mall === 'gmarket' || deal.mall === 'toss' || deal.mall === 'coupang') && deal.category === label;
   }
 
   /* v34: G마켓 '플래시세일·온라인 최저가'는 상단에 눈에 띄게 */
@@ -409,7 +411,7 @@
      마지막 생활잡화(전체 매치)가 남은 딜을 모두 받아 누락 0건을 보장한다. */
   var SECTIONS = [
     {
-      /* v56: 🍊 제철음식 — data/seasonal_deals.json 의 seasonal 딜만 맨 위 섹션으로 모은다 */
+      /* v56/v57: 🍊 제철음식 — data/seasonal_deals.json 의 seasonal 딜(3사 20개)만 맨 위 섹션으로 모은다 */
       key: 'seasonal',
       title: '제철음식',
       match: function (d) { return d.seasonal === true; }
@@ -869,7 +871,7 @@
       expiresTs: hasTimedSale ? expiresTs : 0,
       /* v55: 토스 BEST 인기템 — 마감 없이 상시 노출(expiresAt null), 하루특가와 구분 */
       isBest: isToss && Boolean(raw.isBest),
-      /* v56: 🍊 제철음식 전용 딜(별도 파일 seasonal_deals.json) */
+      /* v56/v57: 🍊 제철음식 전용 딜(별도 파일 seasonal_deals.json · gmarket/coupang/toss) */
       seasonal: Boolean(raw.seasonal) || raw.source === 'gmarket_curator_seasonal',
       seasonTag: typeof raw.seasonTag === 'string' ? raw.seasonTag.trim() : '',
       unitPriceText: mall === 'gmarket' && typeof raw.unitPriceText === 'string' ? raw.unitPriceText.trim() : '',
@@ -2421,13 +2423,14 @@
         }).filter(function (d) { return Boolean(d) && d.mall === 'toss'; });
 
         var seasonalBaseOrder = coupangDeals.length + gmarketDeals.length + tossDeals.length + tossBestDeals.length;
+        /* v57: 제철음식은 G마켓·쿠팡·토스 3사 딜을 모두 담는다 (각 딜의 mall 필드로 몰 뱃지·필터 구분) */
         var seasonalDeals = (rawSeasonal.deals || []).map(function (d, i) {
-          return normalizeDeal(d, seasonalBaseOrder + i, 'gmarket');
-        }).filter(function (d) { return Boolean(d) && d.mall === 'gmarket'; });
+          return normalizeDeal(d, seasonalBaseOrder + i, (d && d.mall) || 'gmarket');
+        }).filter(Boolean);
         seasonalDeals.forEach(function (d) { d.seasonal = true; });
 
         state.allDeals = coupangDeals.concat(gmarketDeals).concat(tossDeals).concat(tossBestDeals);
-        /* v56: 제철음식 10개는 기존 3사 목록 뒤에 별도로 더한다 (기존 순서·중복 규칙 유지) */
+        /* v56/v57: 제철음식 20개(3사)는 기존 3사 목록 뒤에 별도로 더한다 (기존 순서·중복 규칙 유지) */
         state.allDeals = state.allDeals.concat(seasonalDeals);
         state.tossLandingLinks = rawToss.landingLinks || [];
         state.tossBestDeals = tossBestDeals;
@@ -2744,7 +2747,7 @@
   /* 개발·검수용 노출 (브라우저 전역 — 읽기 전용 헬퍼) */
   if (typeof window !== 'undefined') {
     window.__hotdeal = {
-      version: 'v56',
+      version: 'v57',
       computeUnitPrice: computeUnitPrice,
       computeUnitPriceLabel: computeUnitPriceLabel,
       formatClockKst: formatClockKst,
